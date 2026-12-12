@@ -10,8 +10,8 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import insert, select
 
-from . import knowledge
-from .formula import FIELDS, Case, digest, evaluate, generate, prompt
+from . import knowledge, population
+from .formula import FIELDS, Case, digest, evaluate, generate
 
 
 def uid():
@@ -171,6 +171,12 @@ class Memory:
                 .limit(1)
             ):
                 raise ValueError("Use a separate study for a different model")
+            jobs = self.s.metadata.tables["missions"]
+            team = db.scalar(select(jobs.c.population).where(jobs.c.study == sid))
+            if team and (
+                family is not None or genes is not None or split != "practice"
+            ):
+                raise ValueError("Population owns practice selection")
             pending = db.execute(
                 select(p)
                 .select_from(p.outerjoin(a))
@@ -190,10 +196,25 @@ class Memory:
                 ):
                     raise ValueError("revoked pending evidence, start a fresh study")
                 request = pending.request
-                return pending.id, prompt(request["target"], request["examples"])
+                plan = pending.delegation
+                if team and (
+                    not plan
+                    or plan
+                    != population.pin(
+                        population.propose(population.history(self, db, sid)),
+                        request,
+                        pending.source_ids,
+                    )
+                ):
+                    raise ValueError("Invalid population assignment")
+                return pending.id, population.render(plan, request)
             seen = set(db.scalars(select(p.c.fingerprint).where(p.c.study == sid)))
             seq = len(seen)
             seen.update(exclude or ())
+            plan = None
+            if team:
+                plan = population.propose(population.history(self, db, sid))
+                family = plan["family"]
             if family is None:
                 counts = {f: [0, 0] for f in FIELDS}
                 for f, hits in db.execute(
@@ -211,16 +232,22 @@ class Memory:
                 family = min(FIELDS, key=priority)
             case = generate(study.seed, split, 0, seq, seen, family)
             practice = split == "practice"
-            recent = self.recent(db, sid, family) if practice else []
-            reveal = sum(x["hits"] < 12 and x["points"] == 6 for x in recent) >= 2
-            examples = self.eligible(db, sid, family, 2) if practice else []
-            if genes is not None:
+            if team:
+                reveal = plan["points"] == 8
+                examples = self.eligible(db, sid, family, plan["limit"], adaptive=True)
+            elif genes is not None:
                 reveal = genes[family]["extra"]
                 examples = genes[family]["examples"]
+            else:
+                recent = self.recent(db, sid, family) if practice else []
+                reveal = sum(x["hits"] < 12 and x["points"] == 6 for x in recent) >= 2
+                examples = self.eligible(db, sid, family, 2) if practice else []
             request = {
                 "target": case.public(reveal),
                 "examples": [e["content"] for e in examples],
             }
+            if team:
+                plan = population.pin(plan, request, [e["id"] for e in examples])
             key = uid()
             db.execute(
                 insert(p).values(
@@ -232,11 +259,12 @@ class Memory:
                     fingerprint=case.function_hash,
                     case_data=asdict(case),
                     request=request,
+                    delegation=plan,
                     source_ids=[e["id"] for e in examples],
                     model_id=model_id,
                 )
             )
-            return key, prompt(request["target"], request["examples"])
+            return key, population.render(plan, request)
 
     def finish(self, name, key, raw, usage=None, *, on_scored=None):
         with self.engine.begin() as db:

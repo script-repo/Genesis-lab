@@ -72,6 +72,21 @@
               <path d="M8 3H16M10 3V10L4 20H20L14 10V3M8 14H16" /></svg></span
           >Experiments
         </button>
+        <button data-page="Agents">
+          <span
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="5" r="3" />
+              <circle cx="5" cy="18" r="3" />
+              <circle cx="19" cy="18" r="3" />
+              <path d="M12 8V11H5V15M12 11H19V15" /></svg></span
+          >Agents
+        </button>
         <button data-page="Memory">
           <span
             ><svg
@@ -130,7 +145,7 @@
         </button>
       </nav>
       <div class="foot">
-        <strong id="health">Connecting…</strong><br />Local workspace · v0.8
+        <strong id="health">Connecting…</strong><br />Local workspace · v0.9
       </div>
     </aside>
     <main>
@@ -277,6 +292,7 @@
         <label
           >Run type<select id="rounds">
             <option value="0">Practice only</option>
+            <option value="-1">Agent population · local practice</option>
             <option value="1">Evolution · 1 round</option>
             <option value="2">Evolution · 2 rounds</option>
             <option value="3">Evolution · 3 rounds</option>

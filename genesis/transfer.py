@@ -52,6 +52,7 @@ def snapshot(lab, name):
         memories = []
         registry = set()
         model = job.profile["model"] if job else None
+        delegations = []
         for row in db.execute(
             sa.select(p).where(p.c.study == sid).order_by(p.c.sequence)
         ):
@@ -64,6 +65,8 @@ def snapshot(lab, name):
                 or row.fingerprint != row.case_data["function_hash"]
             ):
                 raise ValueError("Incomplete or incompatible practice evidence")
+            if job and job.population:
+                delegations.append(row.delegation)
             registry.add(row.fingerprint)
             solver = (
                 "specialist" if row.plan and row.plan["model"] != model else "primary"
@@ -139,6 +142,8 @@ def snapshot(lab, name):
             .select_from(p.join(a).join(e))
             .where(p.c.study == sid, e.c.archived.is_(True))
         ).all()
+        if delegations:
+            data["study"]["population"] = {"version": 1, "decisions": delegations}
         data["study"]["memory"] = knowledge.checkpoint(data, archived)
     data["replay"] = verify.replay(data)
     verify.validate(data)
@@ -210,6 +215,9 @@ def install(lab, data, origin, dry_run):
                 lab.p.insert().values(
                     **values,
                     study=sid,
+                    delegation=s["population"]["decisions"][row["sequence"]]
+                    if "population" in s
+                    else None,
                     family=case["family"],
                     model_id=s["model"],
                     split="practice",
@@ -229,6 +237,7 @@ def install(lab, data, origin, dry_run):
             db.execute(
                 lab.jobs.insert().values(
                     study=sid,
+                    population="population" in s,
                     profile=profile,
                     status="paused",
                     calls=0,

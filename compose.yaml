@@ -1,5 +1,5 @@
 x-lab: &lab
-  image: genesis-lab:0.8.0
+  image: genesis-lab:0.9.0
   volumes: ["./routing:/lab/routing:ro"]
   network_mode: host
   restart: unless-stopped

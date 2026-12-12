@@ -132,17 +132,25 @@ $("mission").onsubmit = act(async () => {
   selected = (
     await api("missions", {
       name: $("name").value,
-      mode: $("route").value,
+      mode: $("rounds").value === "-1" ? "population" : $("route").value,
       training: $("training").value === "train",
       delay: Number($("delay").value),
-      rounds: Number($("rounds").value),
+      rounds: Math.max(0, Number($("rounds").value)),
     })
   ).id;
   $("launch").close();
   const training = $("training").value === "train";
   const evolving = Number($("rounds").value);
   $("mission").reset();
-  await navigate(evolving ? "Evolution" : training ? "Routing" : "Overview");
+  await navigate(
+    evolving === -1
+      ? "Agents"
+      : evolving
+        ? "Evolution"
+        : training
+          ? "Routing"
+          : "Overview",
+  );
 });
 $("settings").onclick = act(setup);
 document
@@ -167,7 +175,9 @@ document
 $("all").onclick = act(() => navigate("Experiments"));
 $("picker").onchange = act(() => {
   selected = $("picker").value;
-  return navigate(["Routing", "Memory"].includes(page) ? page : "Overview");
+  return navigate(
+    ["Routing", "Memory", "Agents"].includes(page) ? page : "Overview",
+  );
 });
 function table(cols, rows) {
   return rows.length
@@ -238,11 +248,12 @@ function details(job, rows, evolution) {
     Experiments: "All experiments",
     Missions: "Mission queue",
     Evolution: "Strategy lineage",
+    Agents: "Agent population",
     Memory: "Shared practice memory",
     Routing: "Inference routing",
   };
   $("listTitle").textContent = title[page];
-  if (page === "Routing") return;
+  if (page === "Routing" || page === "Agents") return;
   if (page === "Evolution") {
     renderEvolution(job, evolution);
     return;
@@ -373,6 +384,10 @@ async function refresh() {
   $("picker").value = selected;
   renderStatus(job);
   details(job, rows, evolution);
+  if (page === "Agents") {
+    const team = job?.population ? await api("population/" + selected) : null;
+    if (ticket === revision) renderAgents(team);
+  }
   if (page === "Memory") {
     const memory = job ? await api("memory/" + selected) : null;
     if (ticket === revision) renderMemory(memory);
@@ -433,17 +448,20 @@ function limits() {
   if ($("trainingOptions").hidden) $("training").value = "off";
   $("privacy").hidden = $("route").value !== "hybrid";
   const required = 108 * rounds + 48;
-  const low = rounds && state.settings.calls < required;
+  const low = rounds > 0 && state.settings.calls < required;
   $("mission").querySelector(".primary").disabled = Boolean(low);
-  $("requirements").textContent = rounds
-    ? "12 practice cases per round replace the practice case setting. " +
-      required +
-      " calls required in Settings, plus optional retry allowance. " +
-      (low ? "Increase your call limit first. " : "") +
-      (!state.settings.url
-        ? "Simulation injects controlled errors."
-        : "Check the time limit for long runs.")
-    : "";
+  $("requirements").textContent =
+    rounds === -1
+      ? "Five solver strategies share one local model. One call per attempt. Allow at least eight cases to try both leads in every family."
+      : rounds
+        ? "12 practice cases per round replace the practice case setting. " +
+          required +
+          " calls required in Settings, plus optional retry allowance. " +
+          (low ? "Increase your call limit first. " : "") +
+          (!state.settings.url
+            ? "Simulation injects controlled errors."
+            : "Check the time limit for long runs.")
+        : "";
 }
 $("rounds").onchange = limits;
 let current, restoreId;
@@ -887,7 +905,7 @@ function renderMemory(data) {
       .join("") +
     "</div>";
   const header =
-    "<p>Shared by Explorer and Solver · " +
+    "<p>Shared by this study’s agents · " +
     active +
     " active · " +
     data.facts.filter((f) => f.state === "archived").length +
@@ -977,4 +995,65 @@ function renderMemory(data) {
     return;
   lastMemoryView = html;
   $("list").innerHTML = html;
+}
+
+function renderAgents(team) {
+  const list = $("list");
+  if (!team) {
+    list.innerHTML =
+      "<p>Choose a population mission or start one with New mission → Run type → Agent population.</p>";
+    return;
+  }
+  const label = (role) =>
+    esc(role.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase()));
+  const html =
+    "<p>One model · Five solver strategies · " +
+    team.events.length +
+    " scored cases</p>" +
+    table(
+      ["Solver", "Cases", "12/12 passes", "Critic flags", "Method"],
+      team.solvers.map((s) => [
+        label(s.role),
+        s.trials,
+        s.passes,
+        s.flags,
+        esc(s.method),
+      ]),
+    ) +
+    "<h3 data-agents>Assignment history</h3><p>Versions track strategy changes for each solver and family. A flag means invalid output or a mismatch on visible points.</p>" +
+    table(
+      [
+        "Case",
+        "Family",
+        "Lead",
+        "Selection",
+        "Version",
+        "Points",
+        "Examples",
+        "Critic",
+        "Matches",
+      ],
+      team.events
+        .map((e, i) => [
+          i + 1,
+          label(e.family),
+          label(e.lead),
+          esc(e.reason),
+          "v" + e.version,
+          e.points,
+          e.sources.length,
+          esc(e.review),
+          e.hits + "/12",
+        ])
+        .reverse(),
+    ) +
+    "<h3>Local coordination</h3><p>These roles run as code without extra model calls.</p>" +
+    table(
+      ["Role", "Responsibility"],
+      team.support.map((s) => [label(s.role), esc(s.task)]),
+    );
+  if (list.dataset.team !== html || !list.querySelector("h3[data-agents]")) {
+    list.innerHTML = html;
+    list.dataset.team = html;
+  }
 }

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from uuid import UUID
 
 from . import evolution as ev
-from . import knowledge, neural
+from . import knowledge, neural, population
 from .envelope import encode, require, sha
 from .formula import DOMAIN, FIELDS, Case, canonical, digest, evaluate, parse, prompt
 
@@ -271,6 +271,7 @@ def validate(data):
     fields(
         s,
         "id name model status evolution registry"
+        + (" population" if "population" in s else "")
         + (" memory" if "memory" in s else ""),
     )
     identifier(s["id"])
@@ -286,7 +287,22 @@ def validate(data):
         data["problems"]
         and (s["status"] != "cli" or not (s["evolution"] or data["learners"]))
     )
-    require(sorted(r["role"] for r in data["agents"]) == ["explorer", "solver"])
+    team = "population" in s
+    if team:
+        block = s["population"]
+        fields(block, "version decisions")
+        integer(block["version"], 1, 1)
+        require(
+            type(block["decisions"]) is list
+            and len(block["decisions"]) == len(data["problems"])
+        )
+        require(s["status"] != "cli" and not s["evolution"] and not data["learners"])
+    events = []
+    require(
+        sorted(r["role"] for r in data["agents"])
+        == sorted(population.ROLES if team else ["explorer", "solver"])
+    )
+    require(len({r["id"] for r in data["agents"]}) == len(data["agents"]))
     for agent in data["agents"]:
         fields(agent, "role id")
         identifier(agent["id"])
@@ -318,6 +334,19 @@ def validate(data):
             )
         )
         params = score(case, a["response"], a["hits"], a["usage"])
+        if team:
+            plan = population.propose(events)
+            require(
+                p["solver"] == "fixed"
+                and plan["family"] == case.family
+                and len(refs) <= plan["limit"]
+                and len(request["target"]["pairs"]) == plan["points"]
+            )
+            require(
+                encode(population.pin(plan, request, refs))
+                == encode(block["decisions"][i])
+            )
+            events.append(population.outcome(plan, request, a["response"], a["hits"]))
         if a["hits"] == 12:
             memory = memories[a["id"]]
             identifier(memory["id"])

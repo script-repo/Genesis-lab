@@ -8,7 +8,7 @@ import httpx
 import sqlalchemy as sa
 from pydantic import Field, model_validator
 
-from . import neural, policy, providers, router
+from . import neural, policy, population, providers, router
 from .cli import offline
 from .endpoint import Endpoint
 from .evolution import initial
@@ -91,7 +91,10 @@ class Lab(Memory):
             if expected is not None and profile != expected:
                 raise ValueError("Settings changed during preflight")
             routing = None
-            if mode != "fixed":
+            team = mode == "population"
+            if team and (rounds or training):
+                raise ValueError("Population requires plain practice")
+            if not team and mode != "fixed":
                 if mode not in ("adaptive", "hybrid") or rounds or not profile.url:
                     raise ValueError("Adaptive practice requires live inference")
                 config = policy.load()
@@ -104,7 +107,7 @@ class Lab(Memory):
                 routing = config.pin(mode)
             sid = uid()
             db.execute(self.s.insert().values(id=sid, name=name, seed=os.urandom(32)))
-            for role in ("explorer", "solver"):
+            for role in population.ROLES if team else ("explorer", "solver"):
                 db.execute(self.g.insert().values(id=uid(), study=sid, role=role))
             db.execute(
                 self.jobs.insert().values(
@@ -116,6 +119,7 @@ class Lab(Memory):
                     due=time.time() + delay * 60,
                     profile=profile.model_dump(),
                     routing=routing,
+                    population=team,
                 )
             )
             if training:

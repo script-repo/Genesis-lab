@@ -1,4 +1,5 @@
 """Executable examples for the specification. No runtime dependencies."""
+
 import json
 import tomllib
 import unittest

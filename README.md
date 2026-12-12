@@ -1,6 +1,8 @@
 # Genesis Lab
 
-**v0.8.0 · Shared practice memory**
+**v0.9.0 · Agent populations**
+
+[Phase 9 population guide](docs/PHASE9.md) · Select **New mission → Agent population** to compare a general solver and four specialists on one local model. Inspect decisions in **Agents**.
 
 [Phase 8 memory guide](docs/PHASE8.md) · Inspect recent cases, verified solutions and strategy outcomes. Archive examples reversibly and carry retrieval preferences to another machine.
 

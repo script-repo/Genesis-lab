@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import knowledge, neural, policy, providers
+from . import knowledge, neural, policy, population, providers
 from .jobs import Endpoint, Lab, Profile, engine
 from .memory import migrate
 
@@ -71,7 +71,7 @@ def health():
     return {
         "database": "online",
         "worker": "online" if time.time() - beat < 140 else "stale",
-        "version": "0.8.0",
+        "version": "0.9.0",
     }
 
 
@@ -97,7 +97,7 @@ def save(profile: Profile):
 
 class Mission(BaseModel):
     training: bool = Field(default=False, strict=True)
-    mode: Literal["fixed", "adaptive", "hybrid"] = "fixed"
+    mode: Literal["fixed", "adaptive", "hybrid", "population"] = "fixed"
     name: str = Field(
         min_length=1, max_length=60, pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._-]*$"
     )
@@ -119,6 +119,10 @@ def create(m: Mission):
         if m.training:
             raise HTTPException(
                 409, "Use adaptive local practice with 48+ cases and valid settings."
+            ) from None
+        if m.mode == "population":
+            raise HTTPException(
+                409, "Population requires practice without tournament rounds."
             ) from None
         if m.mode != "fixed":
             raise HTTPException(
@@ -276,6 +280,13 @@ def rollback_learning(sid: str):
         return {"ok": True}
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from None
+
+
+@app.get("/api/population/{sid}")
+def population_view(sid: str):
+    lab = app.state.lab
+    with lab.engine.connect() as db:
+        return population.inspect(lab, db, sid)
 
 
 @app.get("/api/memory/{sid}")
