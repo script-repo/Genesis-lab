@@ -2,6 +2,8 @@
 
 **Phase 2 · local practice, verified memory and offline replay**
 
+[Graphite & Amber](ui/) is the default interface design system. Open `ui/index.html` locally for a visual reference.
+
 ## Run a local study
 
 Install uv and Python 3.12+. This demo enumerates integer coefficients using only the visible observations. No model download, GPU, account or network is required after dependency installation.

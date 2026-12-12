@@ -1,0 +1,59 @@
+:root {
+  color-scheme: dark;
+  --canvas: #141414;
+  --panel: #222222;
+  --divider: #414141;
+  --control: #898989;
+  --text: #FAF8F2;
+  --muted: #BDBBB5;
+  --accent: #FFB547;
+  --hover: #FFCA78;
+  --pressed: #EBA036;
+  --selected: #42311D;
+  --comparison: #90B7DC;
+  --success: #63DEB1;
+  --error: #FF9292;
+  --sans: Inter, system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  --radius: 10px;
+}
+
+.lab {
+  background: var(--canvas);
+  color: var(--text);
+  font: 1rem/1.5 var(--sans);
+}
+.lab .panel {
+  padding: 24px;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.lab .action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--control);
+  background: transparent;
+  color: var(--text);
+  text-decoration: none;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lab .action:hover { border-color: var(--accent); }
+.lab .primary { color: var(--canvas); background: var(--accent); border-color: transparent; }
+.lab .primary:hover { background: var(--hover); }
+.lab .primary:active { background: var(--pressed); }
+.lab :focus-visible { outline: 3px solid var(--comparison); outline-offset: 4px; }
+.lab [aria-current="page"] {
+  color: var(--accent);
+  background: var(--selected);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.lab .metric { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.lab .secondary { color: var(--muted); }

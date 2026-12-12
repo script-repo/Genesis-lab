@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genesis Lab · Graphite &amp; Amber</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+main {max-width: 940px; margin: 6vh auto; padding: 0 4vw}
+header,footer,.key {display:flex; flex-wrap:wrap; align-items:center; gap:16px}
+header {justify-content:space-between; border-bottom:1px solid var(--divider); padding-bottom:20px}
+h1 {font-size:clamp(32px,6vw,60px); letter-spacing:-.045em; margin:32px 0 16px}
+h2,p {margin:0}
+strong {color:var(--accent)}
+section {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); gap:16px; margin:24px 0}
+.metric {font-size:2.5rem}
+svg {display:block; width:100%; max-height:180px; margin:24px 0}
+footer {margin-top:24px}
+</style>
+<body class="lab">
+<main>
+<header><b>Genesis Lab</b><span class="secondary">Interface reference · Sample data</span></header>
+<h1>Graphite <strong>&amp; Amber</strong></h1>
+<p class="secondary">Amber highlights the current strategy. Steel blue marks its baseline.</p>
+<section>
+<div class="panel"><p class="secondary">Experiments</p><span class="metric">184</span></div>
+<div class="panel"><p class="secondary">Verified examples</p><span class="metric">63</span></div>
+<div class="panel"><p class="secondary">Generation</p><strong class="metric">07</strong></div>
+</section>
+<div class="panel">
+<h2>Held-out accuracy</h2>
+<svg viewBox="0 0 820 160" preserveAspectRatio="none" role="img" aria-label="Accuracy over seven generations rose from 56 to 75 percent against a 58 percent baseline">
+<path d="M0 20H820M0 70H820M0 120H820" stroke="var(--divider)"/>
+<path d="M0 124H820" stroke="var(--comparison)" stroke-width="2" stroke-dasharray="6 6"/>
+<path d="M5 136L140 100L275 82L410 88L545 52L680 46L815 22" stroke="var(--accent)" stroke-width="4" fill="none"/>
+</svg>
+<div class="key"><strong>━ G07 · 75%</strong><span style="color:var(--comparison)">┄ Baseline · 58%</span></div>
+</div>
+<footer><a class="action primary" href="../docs/PHASE2.md">Operator guide</a><a class="action" href="theme.css">View CSS</a></footer>
+</main>
+</body></html>
