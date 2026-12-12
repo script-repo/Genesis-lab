@@ -1,10 +1,24 @@
 # Genesis Lab
 
-**Phase 2 · local practice, verified memory and offline replay**
+**v0.3.0 · Local Mission Control**
+
+Schedule formula discovery experiments, monitor your solver and inspect verified memory.
+
+## Install on Linux with Docker Engine and Compose v2
+
+```sh
+git clone https://github.com/script-repo/Genesis-lab.git
+cd Genesis-lab
+./install.sh
+```
+
+Open [Mission Control](http://127.0.0.1:8080). Save the offline demo or discover your local Magnitude or llama-swap model, then create a mission.
+
+See the [platform guide](docs/PLATFORM.md) for limits, backups, optional GPU telemetry and upgrades. Use on a trusted single-user workstation only.
 
 [Graphite & Amber](ui/) is the default interface design system. Open `ui/index.html` locally for a visual reference.
 
-## Run a local study
+## Alternative CLI demo
 
 Install uv and Python 3.12+. This demo enumerates integer coefficients using only the visible observations. No model download, GPU, account or network is required after dependency installation.
 
@@ -23,7 +37,7 @@ Each invocation opens the same on-disk database. For your own local model use a 
 
 Can a local agent learn which strategy solves a task, retain that skill across restarts and carry it to another machine? Genesis runs a controlled experiment on an Ubuntu workstation to answer that question.
 
-The first demo gives an agent a small table of measurements. It must discover a formula, request another measurement when useful, and predict unseen values. An independent simulator scores its answer. A second agent uses verified experience to select the next experiment. A new strategy earns promotion only by beating the incumbent on fresh problems.
+The first demo gives an agent a small table of measurements. It must discover a formula, request another measurement when useful, and predict unseen values. An independent simulator scores its answer. A second agent uses verified experience to select the next experiment. Strategy promotion on fresh problems is planned for a later release.
 
 | Start here | Purpose |
 |---|---|

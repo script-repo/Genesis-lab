@@ -11,3 +11,4 @@ lab.toml
 *.sqlite*
 build/
 dist/
+backups/

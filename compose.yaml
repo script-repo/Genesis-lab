@@ -1,6 +1,17 @@
+x-lab: &lab
+  image: genesis-lab:0.3.0
+  network_mode: host
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  environment:
+    GENESIS_DB_URL: postgresql+psycopg://genesis:${GENESIS_PASSWORD:?Set GENESIS_PASSWORD}@127.0.0.1:55432/${GENESIS_DATABASE:-genesis}
+
 services:
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: genesis
       POSTGRES_USER: genesis
@@ -12,5 +23,25 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+  web:
+    <<: *lab
+    build: .
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  worker:
+    <<: *lab
+    command: ["python","-m","genesis.jobs"]
+    depends_on:
+      web: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","python","-c","import json,urllib.request; assert json.load(urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=3))['worker']=='online'"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
 volumes:
   data:

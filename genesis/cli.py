@@ -134,7 +134,7 @@ def doctor(ctx: typer.Context, offline_only: bool = False):
 @guarded
 def init(ctx: typer.Context):
     migrate(ctx.obj[0])
-    emit({"schema": "001"})
+    emit({"schema": "002"})
 
 
 @app.command()

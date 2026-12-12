@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Genesis Lab · Mission Control</title>
+  <link rel="stylesheet" href="/ui/theme.css" />
+  <link rel="stylesheet" href="/ui/dashboard.css" />
+  <script src="/ui/dashboard.js" defer></script>
+  <body class="lab">
+    <aside>
+      <h2>
+        <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="1.7">
+            <ellipse cx="20" cy="20" rx="18" ry="8" />
+            <ellipse
+              cx="20"
+              cy="20"
+              rx="18"
+              ry="8"
+              transform="rotate(60 20 20)"
+            />
+            <ellipse
+              cx="20"
+              cy="20"
+              rx="18"
+              ry="8"
+              transform="rotate(-60 20 20)"
+            />
+          </g>
+          <circle cx="20" cy="20" r="3" fill="currentColor" /></svg
+        >Genesis Lab
+      </h2>
+      <nav>
+        <button data-page="Overview" aria-current="page">
+          <span
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 3H21V21H3ZM10 3V21M10 11H21" /></svg></span
+          >Overview
+        </button>
+        <button data-page="Missions">
+          <span
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M12 3A9 9 0 1 0 12.01 3M12 8A4 4 0 1 0 12.01 8"
+              /></svg></span
+          >Missions
+        </button>
+        <button data-page="Experiments">
+          <span
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M8 3H16M10 3V10L4 20H20L14 10V3M8 14H16" /></svg></span
+          >Experiments
+        </button>
+        <button data-page="Memory">
+          <span
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M3 5Q12 1 21 5V19Q12 23 3 19ZM3 5Q12 10 21 5M3 12Q12 17 21 12"
+              /></svg></span
+          >Memory
+        </button>
+        <button id="settings">
+          <span
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M3 7H7M11 7H21M3 17H13M17 17H21M9 5A2 2 0 1 0 9.01 5M15 15A2 2 0 1 0 15.01 15"
+              /></svg></span
+          >Settings
+        </button>
+      </nav>
+      <div class="foot">
+        <strong id="health">Connecting…</strong><br />Local workspace · v0.3
+      </div>
+    </aside>
+    <main>
+      <header>
+        <div>Workspace &nbsp; / &nbsp; <b id="crumb">Overview</b></div>
+        <select id="picker" aria-label="Current mission"></select>
+      </header>
+      <section>
+        <div class="row">
+          <h1 id="title">Mission Control</h1>
+          <button class="action primary" id="new">＋ New mission</button>
+        </div>
+        <p id="error" role="alert"></p>
+        <div id="now" class="row"></div>
+        <div id="overview">
+          <div id="cards"></div>
+          <div class="grid">
+            <article class="panel">
+              <div class="row">
+                <h2>Practice accuracy</h2>
+                <small>Cumulative</small>
+              </div>
+              <div id="chart"></div>
+            </article>
+            <article class="panel">
+              <h2>Resources</h2>
+              <div id="resources">Reading hardware…</div>
+            </article>
+          </div>
+        </div>
+        <article class="panel">
+          <div class="row">
+            <h2 id="listTitle">Recent experiments</h2>
+            <button id="all">View all →</button>
+          </div>
+          <div id="list"></div>
+        </article>
+      </section>
+    </main>
+    <dialog id="wizard">
+      <form id="config">
+        <small>GENESIS LAB &nbsp; / &nbsp; SETUP</small>
+        <h2>Connect your solver</h2>
+        <label
+          >Inference engine<select id="backend">
+            <option value="">Offline demo · no model required</option>
+            <option value="http://127.0.0.1:10100/inference/v1">
+              Magnitude
+            </option>
+            <option value="custom">llama-swap / custom</option>
+          </select></label
+        >
+        <div id="connection" hidden>
+          <label
+            >Local API base URL<input
+              id="url"
+              placeholder="http://127.0.0.1:8081/v1" /></label
+          ><button class="action" type="button" id="scan">
+            Discover models</button
+          ><label>Model<select id="model"></select></label>
+        </div>
+        <h3>Limits per mission</h3>
+        <div class="fields">
+          <label
+            >Cases<input
+              id="cases"
+              type="number"
+              min="1"
+              max="320"
+              required
+              value="12"
+          /></label>
+          <label
+            >Call limit<input
+              id="calls"
+              type="number"
+              min="1"
+              max="500"
+              required
+              value="16"
+          /></label>
+          <label
+            >Minutes<input
+              id="minutes"
+              type="number"
+              min="1"
+              max="1440"
+              required
+              value="60"
+          /></label>
+          <label
+            >Interval (sec)<input
+              id="interval"
+              type="number"
+              min="1"
+              max="3600"
+              required
+              value="3"
+          /></label>
+          <label
+            >Output tokens<input
+              id="tokens"
+              type="number"
+              min="32"
+              max="2048"
+              required
+              value="256"
+          /></label>
+        </div>
+        <p>
+          Applies to new missions. Offline mode uses a deterministic solver.
+          Live mode sends synthetic measurements to your selected local server.
+        </p>
+        <div class="row">
+          <button class="action" type="button" data-close>Cancel</button
+          ><button class="action primary">Save settings</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="launch">
+      <form id="mission">
+        <small>FORMULA V1 &nbsp; / &nbsp; EXPLORER + SOLVER</small>
+        <h2>New mission</h2>
+        <p>
+          Infer formulas from measurements and test each prediction on 12 unseen
+          points. Only verified solutions enter shared memory.
+        </p>
+        <label
+          >Mission name<input
+            required
+            id="name"
+            maxlength="60"
+            placeholder="Curve discovery"
+        /></label>
+        <label
+          >Start delay in minutes · 0 starts now<input
+            required
+            type="number"
+            id="delay"
+            min="0"
+            max="10080"
+            value="0"
+        /></label>
+        <p id="summary"></p>
+        <div class="row">
+          <button class="action" data-close type="button">Cancel</button
+          ><button class="action primary">Start mission</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>
