@@ -87,6 +87,18 @@
               /></svg></span
           >Memory
         </button>
+        <button data-page="Evolution">
+          <span
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              aria-hidden="true"
+            >
+              <path d="M4 19L10 10L17 14L21 4M13 4H21V12" /></svg></span
+          >Evolution
+        </button>
         <button id="settings">
           <span
             ><svg
@@ -104,7 +116,7 @@
         </button>
       </nav>
       <div class="foot">
-        <strong id="health">Connecting…</strong><br />Local workspace · v0.3
+        <strong id="health">Connecting…</strong><br />Local workspace · v0.4
       </div>
     </aside>
     <main>
@@ -248,12 +260,29 @@
             max="10080"
             value="0"
         /></label>
+        <label
+          >Run type<select id="rounds">
+            <option value="0">Practice only</option>
+            <option value="1">Evolution · 1 round</option>
+            <option value="2">Evolution · 2 rounds</option>
+            <option value="3">Evolution · 3 rounds</option>
+            <option value="4">Evolution · 4 rounds</option>
+          </select></label
+        >
         <p id="summary"></p>
+        <p id="requirements"></p>
         <div class="row">
           <button class="action" data-close type="button">Cancel</button
           ><button class="action primary">Start mission</button>
         </div>
       </form>
+    </dialog>
+    <dialog id="checkpoint">
+      <div id="genome"></div>
+      <div class="row">
+        <button class="action" data-close>Close</button
+        ><button class="action primary" id="restore">Restore checkpoint</button>
+      </div>
     </dialog>
   </body>
 </html>

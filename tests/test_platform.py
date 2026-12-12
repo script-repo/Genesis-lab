@@ -118,3 +118,15 @@ class Platform(unittest.TestCase):
                 self.lab.tick()
         self.assertEqual(self.job()["status"], "blocked")
         self.assertEqual(self.job()["calls"], 3)
+
+    def test_evolution_api(self):
+        self.post("settings", model="offline-v1", calls=156)
+        self.assertEqual(self.post("missions", name="trial", rounds=2).status_code, 409)
+        sid = self.post("missions", name="trial", rounds=1).json()["id"]
+        path = "evolution/" + sid
+        self.assertEqual(self.client.get("/api/" + path).json()["active"], 0)
+        self.assertEqual(self.post(path + "/rollback/0").status_code, 409)
+        self.assertEqual(self.post(path + "/extend").status_code, 409)
+        self.assertEqual(
+            self.client.get("/api/" + path + "?replay=true").json(), {"verified": 0}
+        )

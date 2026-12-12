@@ -1,5 +1,5 @@
 x-lab: &lab
-  image: genesis-lab:0.3.0
+  image: genesis-lab:0.4.0
   network_mode: host
   restart: unless-stopped
   read_only: true

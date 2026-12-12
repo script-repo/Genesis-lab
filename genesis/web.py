@@ -70,7 +70,7 @@ def health():
     return {
         "database": "online",
         "worker": "online" if time.time() - beat < 140 else "stale",
-        "version": "0.3.0",
+        "version": "0.4.0",
     }
 
 
@@ -98,17 +98,20 @@ class Mission(BaseModel):
     name: str = Field(
         min_length=1, max_length=60, pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._-]*$"
     )
+    rounds: int = Field(default=0, ge=0, le=4)
     delay: int = Field(default=0, ge=0, le=10080)
 
 
 @app.post("/api/missions")
 def create(m: Mission):
     try:
-        return {"id": app.state.lab.schedule(m.name.strip(), m.delay)}
+        return {"id": app.state.lab.schedule(m.name.strip(), m.delay, m.rounds)}
     except sa.exc.IntegrityError:
         raise HTTPException(409, "Choose a unique study name") from None
     except ValueError:
-        raise HTTPException(409, "Save settings first") from None
+        raise HTTPException(
+            409, "Save settings with a sufficient call limit first"
+        ) from None
 
 
 @app.post("/api/missions/{sid}/{action}")
@@ -188,3 +191,29 @@ def resources():
         "gpu": gpu,
         "free": round(shutil.disk_usage("/").free / 2**30, 1),
     }
+
+
+@app.get("/api/evolution/{sid}")
+def evolution(sid: str, replay: bool = False):
+    try:
+        return app.state.lab.evo.inspect(sid, replay)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+
+
+@app.post("/api/evolution/{sid}/rollback/{target}")
+def rollback(sid: str, target: int):
+    try:
+        app.state.lab.evo.rollback(sid, target)
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(409, str(exc)) from None
+    return {"ok": True}
+
+
+@app.post("/api/evolution/{sid}/extend")
+def extend(sid: str):
+    try:
+        app.state.lab.evo.extend(sid)
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(409, str(exc)) from None
+    return {"ok": True}

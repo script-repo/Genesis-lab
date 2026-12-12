@@ -10,7 +10,9 @@ import sqlalchemy as sa
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .cli import offline
+from .evolution import initial
 from .memory import Memory, uid
+from .tournaments import Tournaments
 
 
 class Endpoint(BaseModel):
@@ -98,6 +100,7 @@ class Lab(Memory):
     def __init__(self, db):
         super().__init__(db)
         meta = sa.MetaData()
+        self.evo = Tournaments(self)
         self.jobs = sa.Table("missions", meta, autoload_with=db)
         self.runtime = sa.Table("runtime", meta, autoload_with=db)
 
@@ -106,7 +109,7 @@ class Lab(Memory):
             self.runtime.update().where(self.runtime.c.key == key).values(value=value)
         )
 
-    def schedule(self, name, delay):
+    def schedule(self, name, delay, rounds=0):
         with self.engine.begin() as db:
             profile = Profile.model_validate(
                 db.scalar(
@@ -130,6 +133,12 @@ class Lab(Memory):
                     profile=profile.model_dump(),
                 )
             )
+            if rounds:
+                if not 1 <= rounds <= 4 or profile.calls < rounds * 108 + 48:
+                    raise ValueError("Insufficient call limit")
+                db.execute(
+                    self.evo.states.insert().values(study=sid, state=initial(rounds))
+                )
             return sid
 
     def control(self, sid, action):
@@ -188,8 +197,9 @@ class Lab(Memory):
             profile = Profile(**row.profile)
             sid = row.study
             update = j.update().where(j.c.study == sid)
+            evolving = self.evo.read(db, sid) is not None
             deadline = row.deadline or now + 60 * profile.minutes
-            if self.total(db, sid) >= profile.cases:
+            if not evolving and self.total(db, sid) >= profile.cases:
                 db.execute(update.values(status="completed", message=""))
                 return
             if now >= deadline or row.calls >= profile.calls:
@@ -201,7 +211,15 @@ class Lab(Memory):
                 return
             db.execute(update.values(status="running", deadline=deadline))
         try:
-            key, text = self.prepare(row.name, profile.model)
+            genes, exclude = None, None
+            if evolving:
+                practice = self.evo.step(row, profile)
+                if practice is None:
+                    return
+                genes, exclude = practice
+            key, text = self.prepare(
+                row.name, profile.model, genes=genes, exclude=exclude
+            )
             with self.engine.begin() as db:
                 changed = db.execute(
                     update.where(
@@ -241,7 +259,7 @@ class Lab(Memory):
                     message="",
                 )
             )
-            if self.total(db, sid) >= profile.cases:
+            if not evolving and self.total(db, sid) >= profile.cases:
                 db.execute(
                     update.where(j.c.status == "running").values(status="completed")
                 )

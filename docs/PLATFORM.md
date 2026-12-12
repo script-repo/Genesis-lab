@@ -1,4 +1,4 @@
-# Genesis Lab 0.3.0 • workstation guide
+# Genesis Lab 0.4.0 • workstation guide
 
 ## Install
 
@@ -38,10 +38,10 @@ COMPOSE_FILE=compose.yaml:compose.gpu.yaml
 
 ## Backup and restore
 
-With PostgreSQL running, use ./lab.sh backup and keep both the printed dump and its .sha256 sidecar. Store them securely with a separate protected copy of .env. These unencrypted PostgreSQL backups contain seeds, responses, hidden cases and server settings. They exclude models and SQLite files. Checksums detect corruption but cannot authenticate a sender. Only restore your own trusted 0.3 dumps.
+With PostgreSQL running, use ./lab.sh backup and keep both the printed dump and its .sha256 sidecar. Store them securely with a separate protected copy of .env. These unencrypted PostgreSQL backups contain seeds, responses, hidden cases and server settings. They exclude models and SQLite files. Checksums detect corruption but cannot authenticate a sender. Only restore your own trusted backups of the same version.
 
 Run `./lab.sh restore backups/NAME.dump` using the actual filename. Restore validates the checksum, imports into a separate database, pauses unfinished jobs and switches GENESIS_DATABASE in .env. The previous database is retained. Verify history and settings before resuming. For rollback, set GENESIS_DATABASE to the previous name printed during restore (initially genesis) and run docker compose up --no-build -d --wait. Pause work before backup if the old database must remain idle on rollback. Avoid shell overrides of Compose credentials and database names.
 
 ## Scope
 
-This release schedules formula-v1 practice. Names label missions. Free-form goals, promotion tournaments, cloud accounts, neural training and portable learning capsules remain roadmap items. See [delivery plan](DELIVERY.md).
+This release schedules formula-v1 practice and [evolution tournaments](EVOLUTION.md). Names label missions. Free-form goals, cloud accounts, neural training and portable learning capsules remain roadmap items. See [delivery plan](DELIVERY.md).

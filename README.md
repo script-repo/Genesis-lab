@@ -1,6 +1,8 @@
 # Genesis Lab
 
-**v0.3.0 · Local Mission Control**
+**v0.4.0 · Behavioral evolution**
+
+[Phase 4 walkthrough](docs/EVOLUTION.md) · In Settings set the call limit to 320, then select **Evolution · 1 round** when creating a mission. The offline demo uses simulated errors.
 
 Schedule formula discovery experiments, monitor your solver and inspect verified memory.
 
@@ -37,7 +39,7 @@ Each invocation opens the same on-disk database. For your own local model use a 
 
 Can a local agent learn which strategy solves a task, retain that skill across restarts and carry it to another machine? Genesis runs a controlled experiment on an Ubuntu workstation to answer that question.
 
-The first demo gives an agent a small table of measurements. It must discover a formula, request another measurement when useful, and predict unseen values. An independent simulator scores its answer. A second agent uses verified experience to select the next experiment. Strategy promotion on fresh problems is planned for a later release.
+The first demo gives an agent a small table of measurements. It must discover a formula, request another measurement when useful, and predict unseen values. An independent simulator scores its answer. A second agent uses verified experience to select the next experiment. Evolution missions compare new strategies on fresh problems.
 
 | Start here | Purpose |
 |---|---|

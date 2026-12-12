@@ -151,7 +151,9 @@ class Memory:
             if not db.scalar(select(self.r.c.id).where(self.r.c.example == example)):
                 db.execute(insert(self.r).values(id=uid(), example=example))
 
-    def prepare(self, name, model_id, family=None, split="practice"):
+    def prepare(
+        self, name, model_id, family=None, split="practice", *, genes=None, exclude=None
+    ):
         """Commit observations before inference. Resume the identical pending request."""
         p, a = self.p, self.a
         with self.engine.begin() as db:
@@ -185,6 +187,7 @@ class Memory:
                 return pending.id, prompt(request["target"], request["examples"])
             seen = set(db.scalars(select(p.c.fingerprint).where(p.c.study == sid)))
             seq = len(seen)
+            seen.update(exclude or ())
             if family is None:
                 counts = {f: [0, 0] for f in FIELDS}
                 for f, hits in db.execute(
@@ -205,6 +208,9 @@ class Memory:
             recent = self.recent(db, sid, family) if practice else []
             reveal = sum(x["hits"] < 12 and x["points"] == 6 for x in recent) >= 2
             examples = self.eligible(db, sid, family, 2) if practice else []
+            if genes is not None:
+                reveal = genes[family]["extra"]
+                examples = genes[family]["examples"]
             request = {
                 "target": case.public(reveal),
                 "examples": [e["content"] for e in examples],

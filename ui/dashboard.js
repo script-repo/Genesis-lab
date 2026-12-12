@@ -123,6 +123,7 @@ $("new").onclick = act(() => {
     " calls maximum · " +
     c.minutes +
     " min";
+  limits();
   show("launch");
 });
 $("mission").onsubmit = act(async () => {
@@ -130,11 +131,13 @@ $("mission").onsubmit = act(async () => {
     await api("missions", {
       name: $("name").value,
       delay: Number($("delay").value),
+      rounds: Number($("rounds").value),
     })
   ).id;
   $("launch").close();
+  const evolving = Number($("rounds").value);
   $("mission").reset();
-  await navigate("Overview");
+  await navigate(evolving ? "Evolution" : "Overview");
 });
 $("settings").onclick = act(setup);
 document
@@ -175,7 +178,7 @@ function table(cols, rows) {
         "</tbody></table>"
     : "<p>No records yet.</p>";
 }
-function details(job, rows) {
+function details(job, rows, evolution) {
   let wins = 0;
   const rates = rows.map((row, i) => {
     wins += Number(row.hits === 12);
@@ -183,7 +186,12 @@ function details(job, rows) {
   });
   const memory = rows.filter((r) => r.example && !r.revoked);
   const cards = [
-    ["Cases scored", rows.length + " / " + (job?.profile.cases ?? "—")],
+    [
+      "Cases scored",
+      rows.length +
+        " / " +
+        (evolution ? evolution.rounds * 12 : (job?.profile.cases ?? "—")),
+    ],
     ["Perfect scores", wins],
     ["Verified examples", memory.length],
     ["Calls used", job ? job.calls + " / " + job.profile.calls : "—"],
@@ -223,10 +231,15 @@ function details(job, rows) {
   const title = {
     Overview: "Recent experiments",
     Experiments: "All experiments",
-    Missions: "Practice queue",
+    Missions: "Mission queue",
+    Evolution: "Strategy lineage",
     Memory: "Verified practice examples",
   };
   $("listTitle").textContent = title[page];
+  if (page === "Evolution") {
+    renderEvolution(job, evolution);
+    return;
+  }
   if (page === "Missions") {
     $("list").innerHTML = table(
       ["Mission", "Status", "Solver", "Calls", "Next eligible"],
@@ -340,7 +353,12 @@ async function refresh() {
   state = data;
   const job = data.jobs.find((j) => j.study === selected) || data.jobs[0];
   selected = job?.study;
-  const rows = job ? await api("details/" + selected) : [];
+  const [rows, evolution] = job
+    ? await Promise.all([
+        api("details/" + selected),
+        api("evolution/" + selected),
+      ])
+    : [[], null];
   if (ticket !== revision) return;
   $("health").textContent =
     Date.now() / 1000 - data.heartbeat < 140
@@ -356,7 +374,7 @@ async function refresh() {
   $("picker").hidden = !job;
   $("picker").value = selected;
   renderStatus(job);
-  details(job, rows);
+  details(job, rows, evolution);
   if (first && !data.settings.model) setup();
   first = false;
 }
@@ -394,6 +412,251 @@ async function resources() {
     d.free +
     " GiB</div>";
 }
+
+function limits() {
+  const rounds = Number($("rounds").value);
+  const required = 108 * rounds + 48;
+  const low = rounds && state.settings.calls < required;
+  $("mission").querySelector(".primary").disabled = Boolean(low);
+  $("requirements").textContent = rounds
+    ? "12 practice cases per round replace the practice case setting. " +
+      required +
+      " calls required in Settings, plus optional retry allowance. " +
+      (low ? "Increase your call limit first. " : "") +
+      (!state.settings.url
+        ? "Simulation injects controlled errors."
+        : "Check the time limit for long runs.")
+    : "";
+}
+$("rounds").onchange = limits;
+let current, restoreId;
+function lineage(e) {
+  const width = e.population.length * 80;
+  const links = e.population
+    .flatMap((p, id) =>
+      p.parents.map((parent, i) => {
+        const a = 40 + parent * 80,
+          b = 40 + id * 80;
+        const h = 72 + (i ? 1 : -1) * (55 + Math.min(72, 12 * (id - parent)));
+        return (
+          '<path d="M' +
+          a +
+          " 72 Q" +
+          (a + b) / 2 +
+          " " +
+          h +
+          " " +
+          b +
+          ' 72" stroke="var(' +
+          (i ? "--comparison" : "--control") +
+          ')" ' +
+          (i ? 'stroke-dasharray="4 3"' : "") +
+          "/>"
+        );
+      }),
+    )
+    .join("");
+  const nodes = e.population
+    .map(
+      (p, id) =>
+        '<button aria-label="Inspect G' +
+        id +
+        '" title="' +
+        esc(p.change) +
+        '" class="gene ' +
+        (id === e.active ? "elite" : "") +
+        '" data-gene="' +
+        id +
+        '">G' +
+        id +
+        "</button>",
+    )
+    .join("");
+  return (
+    '<div class="tree" style="width:' +
+    width +
+    'px"><svg width="' +
+    width +
+    '" height="144" fill="none" stroke-width="2" aria-hidden="true">' +
+    links +
+    "</svg>" +
+    nodes +
+    "</div><small>Solid line · parent &nbsp; / &nbsp; Dashed line · crossover donor</small>"
+  );
+}
+function renderEvolution(job, e) {
+  current = e;
+  if (!e) {
+    $("list").innerHTML =
+      "<p>Create an evolution mission to compare strategies. Set the call limit to at least 156 for one round.</p>";
+    return;
+  }
+  const ancestor = new Set();
+  for (let id = e.active; id; id = e.population[id].parents[0])
+    ancestor.add(e.population[id].parents[0]);
+  const checkpoints = e.population.map((p, id) => {
+    const label =
+      e.active === id
+        ? "Active"
+        : ancestor.has(id)
+          ? "Ancestor"
+          : e.contenders?.includes(id)
+            ? "Testing"
+            : "Archived";
+    return [
+      '<button data-gene="' + id + '">G' + id + " ↗</button>",
+      p.parents.map((x) => "G" + x).join(" + ") || "Root",
+      esc(p.change),
+      label,
+      esc(p.hash.slice(0, 8)),
+    ];
+  });
+  const scores = e.history.flatMap((h, i) =>
+    Object.entries(h.scores).map(([id, s]) => [
+      h.outcome === "Audit" ? "Audit " + h.round : "Round " + h.round,
+      "G" + id,
+      s.passes + "/24",
+      s.family.join(" / "),
+      s.wins + " / " + s.losses,
+      s.tokens ?? "Missing",
+      s.points,
+      s.seconds + " s",
+      esc(s.reason ?? (Number(id) === h.parent ? "Incumbent" : "Baseline")),
+    ]),
+  );
+  const status =
+    e.phase +
+    " · round " +
+    e.round +
+    " / " +
+    e.rounds +
+    (e.progress ? " · " + e.progress.join(" / ") + " calls" : "");
+  const timeline = e.history
+    .map(
+      (h) => '<span class="node">' + h.outcome + " · G" + h.winner + "</span>",
+    )
+    .join(" → ");
+  const extend =
+    job.status === "completed" &&
+    e.rounds < 4 &&
+    job.profile.calls - job.calls >= 156
+      ? '<button class="action" data-extend="true">Run another round</button>'
+      : "";
+  const html =
+    '<div class="row"><p>' +
+    (!job.profile.url ? "Simulation · " : "Local model · ") +
+    esc(status) +
+    "</p>" +
+    extend +
+    '<button class="action" data-replay="true">Verify replay</button></div>' +
+    "<p><strong>G" +
+    e.active +
+    " active</strong> · " +
+    e.population.length +
+    " strategies · " +
+    Math.round(e.diversity * 100) +
+    "% mean gene difference</p>" +
+    (job.profile.url
+      ? ""
+      : "<p>Simulated failures and token counts. Scores test the engine only.</p>") +
+    '<div class="timeline">' +
+    timeline +
+    "</div>" +
+    lineage(e) +
+    table(
+      ["Strategy", "Parents", "Mutation", "State", "Fingerprint"],
+      checkpoints,
+    ) +
+    e.events
+      .map(
+        (x) =>
+          "<p>Restored G" +
+          x.to +
+          " from G" +
+          x.from +
+          " · " +
+          date(x.at * 1000) +
+          "</p>",
+      )
+      .join("") +
+    "<h3>Fitness and retention</h3><p>Family order: linear, quadratic, absolute, modulo. Wins and losses compare matched cases with the incumbent.</p>" +
+    table(
+      [
+        "Panel",
+        "Strategy",
+        "Passed",
+        "By family",
+        "W / L",
+        "Tokens",
+        "Points",
+        "Time",
+        "Decision",
+      ],
+      scores,
+    );
+  if (
+    $("list").dataset.rendered !== html ||
+    !$("list").querySelector("[data-replay]")
+  ) {
+    $("list").innerHTML = html;
+    $("list").dataset.rendered = html;
+  }
+}
+$("list").addEventListener(
+  "click",
+  act(async (e) => {
+    const button = e.target;
+    if (button.dataset.extend) {
+      if (
+        confirm(
+          "Start a new timed round and audit using the remaining call allowance?",
+        )
+      ) {
+        await api("evolution/" + selected + "/extend", {});
+        await refresh();
+      }
+      return;
+    }
+    if (button.dataset.replay) {
+      const report = await api("evolution/" + selected + "?replay=true");
+      button.textContent = report.verified + " panels verified";
+      return;
+    }
+    if (!button.dataset.gene) return;
+    restoreId = Number(button.dataset.gene);
+    const p = current.population[restoreId];
+    $("genome").innerHTML =
+      "<h2>Strategy G" +
+      restoreId +
+      "</h2><p>" +
+      esc(p.change) +
+      "</p>" +
+      table(
+        ["Family", "Points", "Examples"],
+        Object.entries(p.genes).map(([f, g]) => [
+          f,
+          g.extra ? 8 : 6,
+          g.examples.length,
+        ]),
+      ) +
+      "<p>Restore an ancestor after pausing or completing a run. A partial comparison is discarded. Spent calls remain charged.</p>";
+    const job = state.jobs.find((j) => j.study === selected);
+    let ancestor = current.active;
+    while (ancestor && ancestor !== restoreId)
+      ancestor = current.population[ancestor].parents[0];
+    $("restore").disabled =
+      ancestor !== restoreId ||
+      restoreId === current.active ||
+      job.inflight !== null ||
+      !["completed", "paused", "blocked", "exhausted"].includes(job.status);
+    show("checkpoint");
+  }),
+);
+$("restore").onclick = act(async () => {
+  await api("evolution/" + selected + "/rollback/" + restoreId, {});
+  $("checkpoint").close();
+  await refresh();
+});
 function poll() {
   refresh().catch(() => {
     $("health").textContent = "○ Disconnected";
