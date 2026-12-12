@@ -2,10 +2,11 @@
 
 import re
 from fractions import Fraction
+from types import SimpleNamespace
 from uuid import UUID
 
 from . import evolution as ev
-from . import neural
+from . import knowledge, neural
 from .envelope import encode, require, sha
 from .formula import DOMAIN, FIELDS, Case, canonical, digest, evaluate, parse, prompt
 
@@ -140,13 +141,29 @@ def lineage(data, examples, seen):
             passed = {r["source"]: r for r in examples.values()}
             recent = {f: [] for f in FIELDS}
             sources = {f: [] for f in FIELDS}
+            facts = []
             for p, a in zip(
                 data["problems"][:upto], data["attempts"][:upto], strict=True
             ):
                 f = p["case_data"]["family"]
                 recent[f].insert(0, a["hits"] == 12)
                 if a["hits"] == 12:
-                    sources[f].insert(0, passed[a["id"]])
+                    fact = passed[a["id"]]
+                    facts.append(
+                        SimpleNamespace(
+                            **fact,
+                            hits=12,
+                            family=f,
+                            archived=False,
+                            revoked=None,
+                            request=p["request"],
+                            response=a["response"],
+                        )
+                    )
+            states = knowledge.classify(facts)
+            for r in facts:
+                if "memory" not in data["study"] or states[r.id] == "active":
+                    sources[r.family].insert(0, passed[r.source])
 
             def weakness(f, history=recent):
                 outcomes = history[f][:10]
@@ -251,7 +268,11 @@ def verify_network(state, samples):
 
 def validate(data):
     s = data["study"]
-    fields(s, "id name model status evolution registry")
+    fields(
+        s,
+        "id name model status evolution registry"
+        + (" memory" if "memory" in s else ""),
+    )
     identifier(s["id"])
     require(
         0 < len(s["name"]) <= 80 and type(s["name"]) == str and s["name"].isprintable()
@@ -325,6 +346,17 @@ def validate(data):
             )
             history.append(a["hits"] == 12)
     require(len(known) == len(data["memories"]) and len(data["learners"]) <= 1)
+    if "memory" in s:
+        checkpoint = s["memory"]
+        fields(checkpoint, "version archived digest")
+        archived = checkpoint["archived"]
+        require(
+            type(archived) == list
+            and len(set(archived)) == len(archived)
+            and set(archived) <= known.keys()
+        )
+        require(not archived or s["evolution"] is None)
+        require(encode(checkpoint) == encode(knowledge.checkpoint(data, archived)))
     if data["learners"]:
         verify_network(data["learners"][0], samples)
     lineage(data, known, seen)

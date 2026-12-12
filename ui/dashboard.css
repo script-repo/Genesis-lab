@@ -382,3 +382,31 @@ nav svg {
 label[hidden] {
   display: none;
 }
+.memoryViews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px;
+  width: fit-content;
+  border: 1px solid var(--divider);
+  background: var(--canvas);
+  border-radius: 9px;
+}
+.memoryViews button {
+  font-size: 14px;
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+.memoryViews [aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--accent);
+}
+.memoryTable {
+  overflow: auto;
+}
+@media (max-width: 540px) {
+  .memoryViews button {
+    font-size: 12px;
+    padding: 8px 6px;
+  }
+}

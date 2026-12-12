@@ -135,7 +135,7 @@ def doctor(ctx: typer.Context, offline_only: bool = False):
 @guarded
 def init(ctx: typer.Context):
     migrate(ctx.obj[0])
-    emit({"schema": "005"})
+    emit({"schema": "006"})
 
 
 @app.command()
@@ -393,3 +393,43 @@ def trial(
     publish_report(data, out)
     if data["status"] != "completed" or not data["audit"]:
         raise ValueError("Trial incomplete. Inspect mission status before continuing")
+
+
+@app.command("memory")
+@guarded
+def memory_summary(ctx: typer.Context, name: str):
+    """Consolidate the selected study's practice records without model calls."""
+    from . import knowledge
+
+    lab = Memory(ctx.obj[0])
+    with lab.engine.begin() as db:
+        emit(knowledge.inspect(lab, db, lab.study(db, name).id))
+
+
+@app.command()
+@guarded
+def memory_set(ctx: typer.Context, name: str, example: str, action: str):
+    """Archive or restore an example for future practice retrieval."""
+    from . import knowledge
+
+    if action not in ("archive", "restore"):
+        raise ValueError("Choose archive or restore")
+    lab = Memory(ctx.obj[0])
+    with lab.engine.begin() as db:
+        knowledge.archive(lab, db, lab.study(db, name).id, example, action == "archive")
+    emit({"action": action, "example": example})
+
+
+@app.command("memory-benchmark")
+@guarded
+def benchmark_memory(
+    ctx: typer.Context,
+    name: str,
+    family: str,
+    iterations: Annotated[int, typer.Option(min=1, max=50)] = 10,
+    redis: bool = False,
+):
+    """Benchmark SQL recall. Add --redis to query the local cache."""
+    from . import memory_benchmark as benchmark
+
+    emit(benchmark.run(Memory(ctx.obj[0]), name, family, iterations, redis))

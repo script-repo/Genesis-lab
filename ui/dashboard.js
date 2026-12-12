@@ -167,7 +167,7 @@ document
 $("all").onclick = act(() => navigate("Experiments"));
 $("picker").onchange = act(() => {
   selected = $("picker").value;
-  return navigate(page === "Routing" ? "Routing" : "Overview");
+  return navigate(["Routing", "Memory"].includes(page) ? page : "Overview");
 });
 function table(cols, rows) {
   return rows.length
@@ -189,7 +189,7 @@ function details(job, rows, evolution) {
     wins += Number(row.hits === 12);
     return wins / (i + 1);
   });
-  const memory = rows.filter((r) => r.example && !r.revoked);
+  const memory = rows.filter((r) => r.example && r.verified && !r.revoked);
   const cards = [
     [
       "Cases scored",
@@ -238,7 +238,7 @@ function details(job, rows, evolution) {
     Experiments: "All experiments",
     Missions: "Mission queue",
     Evolution: "Strategy lineage",
-    Memory: "Verified practice examples",
+    Memory: "Shared practice memory",
     Routing: "Inference routing",
   };
   $("listTitle").textContent = title[page];
@@ -259,27 +259,7 @@ function details(job, rows, evolution) {
       ]),
     );
   } else if (page === "Memory") {
-    $("list").innerHTML = table(
-      [
-        "Family",
-        "Verified solution",
-        "Source case",
-        "Verified at",
-        "Example ID",
-      ],
-      memory.reverse().map((r) => [
-        r.family,
-        esc(
-          Object.entries(r.verified.solution)
-            .filter(([k]) => k !== "family")
-            .map(([k, v]) => k + " = " + v)
-            .join(", "),
-        ),
-        r.sequence + 1,
-        date(r.created),
-        esc(r.example),
-      ]),
-    );
+    return;
   } else {
     $("list").innerHTML = table(
       ["Case", "Family", "Matches", "Result", "Output tokens", "Scored at"],
@@ -298,6 +278,17 @@ function details(job, rows, evolution) {
   }
 }
 $("list").onclick = act((e) => {
+  if (e.target.dataset.layer) {
+    layer = e.target.dataset.layer;
+    return refresh();
+  }
+  if (e.target.dataset.memory) {
+    const { memory, action, study } = e.target.dataset;
+    if (study !== selected) return;
+    return api("memory/" + study + "/" + memory + "/" + action, {}).then(
+      refresh,
+    );
+  }
   if (e.target.dataset.id) {
     selected = e.target.dataset.id;
     return navigate("Overview");
@@ -382,6 +373,10 @@ async function refresh() {
   $("picker").value = selected;
   renderStatus(job);
   details(job, rows, evolution);
+  if (page === "Memory") {
+    const memory = job ? await api("memory/" + selected) : null;
+    if (ticket === revision) renderMemory(memory);
+  }
   if (page === "Routing") {
     const [config, learning] = await Promise.all([
       api("routing"),
@@ -865,3 +860,121 @@ $("list").addEventListener(
     }
   }),
 );
+
+let layer = "Semantic",
+  lastMemoryView;
+function renderMemory(data) {
+  if (!data) {
+    $("list").innerHTML = "<p>Choose a practice mission to inspect memory.</p>";
+    return;
+  }
+  const active = data.facts.filter((f) => f.state === "active").length;
+  const conflicts = data.facts.filter((f) => f.state === "conflict").length;
+  const percent = (n) => Math.round(n * 100) + "%";
+  const tabs =
+    '<div class="memoryViews" role="group" aria-label="Memory type">' +
+    ["Semantic", "Episodic", "Procedural"]
+      .map(
+        (name) =>
+          '<button data-layer="' +
+          name +
+          '" aria-pressed="' +
+          (layer === name) +
+          '">' +
+          name +
+          "</button>",
+      )
+      .join("") +
+    "</div>";
+  const header =
+    "<p>Shared by Explorer and Solver · " +
+    active +
+    " active · " +
+    data.facts.filter((f) => f.state === "archived").length +
+    " archived · " +
+    conflicts +
+    " conflicts</p>" +
+    tabs;
+  let content;
+  if (layer === "Procedural")
+    content =
+      "<h3>Procedural memory</h3><p>Observed pass rates by measurement and example count. Confidence includes one prior pass and one prior miss.</p>" +
+      table(
+        ["Family", "Points", "Examples", "Passed", "Confidence"],
+        data.methods.map((m) => [
+          esc(m.family),
+          m.points,
+          m.examples,
+          m.passes + " / " + m.trials,
+          percent(m.confidence),
+        ]),
+      );
+  else if (layer === "Episodic")
+    content =
+      "<h3>Episodic memory</h3><p>Most recent ten practice cases</p>" +
+      table(
+        ["Case", "Family", "Points", "Examples", "Matches"],
+        data.episodes.map((e) => [
+          e.case,
+          esc(e.family),
+          e.points,
+          e.examples,
+          e.hits + " / 12",
+        ]),
+      );
+  else
+    content =
+      "<h3>Semantic memory</h3><p>Priority combines success after reuse with recency. " +
+      (data.editable
+        ? "Archive excludes an example from future retrieval. Restore makes it eligible for review again."
+        : "Pause between practice cases to edit. Evolution evidence stays frozen.") +
+      "</p>" +
+      table(
+        [
+          "Case",
+          "Family",
+          "Solution",
+          "Status",
+          "Uses",
+          "Priority",
+          "Retrieval",
+          "Example ID",
+        ],
+        data.facts.map((f) => {
+          const archived = f.state === "archived";
+          const action = archived ? "restore" : "archive";
+          return [
+            f.case,
+            esc(f.family),
+            f.solution
+              ? esc(
+                  Object.entries(f.solution)
+                    .filter(([k]) => k !== "family")
+                    .map(([k, v]) => k + " = " + v)
+                    .join(", "),
+                )
+              : "—",
+            esc(f.state),
+            f.uses,
+            f.state === "active" ? percent(f.priority) : "—",
+            data.editable
+              ? '<button class="action" data-study="' +
+                esc(selected) +
+                '" data-memory="' +
+                esc(f.id) +
+                '" data-action="' +
+                action +
+                '">' +
+                (archived ? "Restore" : "Archive") +
+                "</button>"
+              : "—",
+            esc(f.id),
+          ];
+        }),
+      );
+  const html = header + '<div class="memoryTable">' + content + "</div>";
+  if ($("list").querySelector(".memoryViews") && lastMemoryView === html)
+    return;
+  lastMemoryView = html;
+  $("list").innerHTML = html;
+}

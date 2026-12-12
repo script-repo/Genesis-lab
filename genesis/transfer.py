@@ -5,7 +5,7 @@ import time
 
 import sqlalchemy as sa
 
-from . import envelope, neural, policy, verify
+from . import envelope, knowledge, neural, policy, verify
 from .formula import Case, canonical
 from .jobs import Profile
 
@@ -134,6 +134,12 @@ def snapshot(lab, name):
                 else None,
             },
         }
+        archived = db.scalars(
+            sa.select(e.c.id)
+            .select_from(p.join(a).join(e))
+            .where(p.c.study == sid, e.c.archived.is_(True))
+        ).all()
+        data["study"]["memory"] = knowledge.checkpoint(data, archived)
     data["replay"] = verify.replay(data)
     verify.validate(data)
     return data
@@ -212,7 +218,11 @@ def install(lab, data, origin, dry_run):
             )
         db.execute(lab.a.insert(), data["attempts"])
         if data["memories"]:
-            db.execute(lab.e.insert(), data["memories"])
+            archived = set(s.get("memory", {}).get("archived", []))
+            db.execute(
+                lab.e.insert(),
+                [{**m, "archived": m["id"] in archived} for m in data["memories"]],
+            )
         if s["status"] != "cli":
             profile = Profile(model="offline-v1").model_dump()
             profile["model"] = s["model"]

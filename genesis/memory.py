@@ -10,6 +10,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import insert, select
 
+from . import knowledge
 from .formula import FIELDS, Case, digest, evaluate, generate, prompt
 
 
@@ -40,6 +41,8 @@ class Memory:
                 "attempts",
                 "examples",
                 "revocations",
+                "missions",
+                "evolution",
             ],
         )
         self.s, self.g, self.p, self.a, self.e, self.r = (
@@ -84,25 +87,26 @@ class Memory:
                 .all()
             )
 
-    def eligible(self, db, sid, family, limit):
-        p, a, e, r = self.p, self.a, self.e, self.r
-        query = (
-            select(e.c.id, e.c.content, e.c.checksum, e.c.source)
-            .select_from(p.join(a).join(e).outerjoin(r))
-            .where(
-                p.c.study == sid,
-                p.c.split == "practice",
-                p.c.family == family,
-                a.c.hits == 12,
-                r.c.id.is_(None),
-            )
-            .order_by(p.c.sequence.desc(), e.c.id)
-            .limit(limit)
-        )
-        records = [dict(row) for row in db.execute(query).mappings()]
-        if any(digest(row["content"]) != row["checksum"] for row in records):
-            raise ValueError("example integrity failure")
-        return records
+    def eligible(self, db, sid, family, limit, *, adaptive=False):
+        rows = knowledge.evidence(self, db, sid, family)
+        states = knowledge.classify(rows)
+        ranking = knowledge.scores(rows) if adaptive else {}
+        records = []
+        for row in reversed(rows):
+            if states.get(row.id) != "active":
+                continue
+            record = {
+                "id": row.id,
+                "source": row.source,
+                "checksum": row.checksum,
+                "content": row.content,
+            }
+            if adaptive:
+                record["priority"] = ranking[row.id]["priority"]
+            records.append(record)
+        if adaptive:
+            records.sort(key=lambda record: -record["priority"])
+        return records[:limit]
 
     def recent(self, db, sid, family):
         p, a = self.p, self.a
@@ -132,7 +136,9 @@ class Memory:
             )
             if not agent:
                 raise ValueError("unknown role")
+            shared = knowledge.consolidate(knowledge.evidence(self, db, sid, family))
             return {
+                "methods": shared["methods"],
                 "agent": agent,
                 "recent": self.recent(db, sid, family),
                 "examples": self.eligible(db, sid, family, 2),

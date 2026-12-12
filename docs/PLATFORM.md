@@ -1,4 +1,4 @@
-# Genesis Lab 0.7.0 • workstation guide
+# Genesis Lab 0.8.0 • workstation guide
 
 ## Install
 
@@ -12,7 +12,7 @@ Open **http://127.0.0.1:8080** on the workstation. Web and worker use Linux host
 
 1. Save the offline demo in Setup. The fixture enumerates coefficients using visible observations. High scores here say nothing about Qwen.
 2. Select **New mission**, choose a unique name and start. Delay zero queues work immediately. Close the browser if desired.
-3. **Overview** shows cumulative practice accuracy. A pass requires all twelve hidden predictions to match. **Experiments** shows each case. Explorer favors weaker families and requests more observations after failures. Solver gets up to two verified same-family examples. **Memory** shows coefficients and sources.
+3. **Overview** shows cumulative practice accuracy. A pass requires all twelve hidden predictions to match. **Experiments** shows each case. Explorer favors weaker families and requests more observations after failures. Solver gets up to two verified same-family examples. **[Memory](PHASE8.md)** shows verified solutions, recent cases and strategy outcomes. Archive and restore examples between practice cases.
 4. For live inference start Magnitude, or choose llama-swap / custom in **Settings**. Enter a numeric loopback HTTP URL with port ending in /v1. Magnitude defaults to http://127.0.0.1:10100/inference/v1. Discover models, select the exact ID and save. The backend must support unauthenticated GET /models and POST /chat/completions under this base. Confirm your proxy forwards locally.
 5. Start a new mission. Inspect the first results. Extra prose, Markdown and truncated JSON can score zero. Consider increasing the 256-token default if responses are cut short.
 

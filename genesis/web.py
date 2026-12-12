@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import neural, policy, providers
+from . import knowledge, neural, policy, providers
 from .jobs import Endpoint, Lab, Profile, engine
 from .memory import migrate
 
@@ -71,7 +71,7 @@ def health():
     return {
         "database": "online",
         "worker": "online" if time.time() - beat < 140 else "stale",
-        "version": "0.7.0",
+        "version": "0.8.0",
     }
 
 
@@ -174,7 +174,9 @@ def details(sid: str):
                 p.c.plan,
                 lab.ledger.c.result.label("opinion"),
                 e.c.id.label("example"),
-                sa.case((r.c.id.is_(None), e.c.content)).label("verified"),
+                sa.case(
+                    (sa.and_(r.c.id.is_(None), e.c.archived.is_(False)), e.c.content)
+                ).label("verified"),
                 r.c.id.label("revoked"),
             )
             .select_from(
@@ -274,3 +276,24 @@ def rollback_learning(sid: str):
         return {"ok": True}
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from None
+
+
+@app.get("/api/memory/{sid}")
+def memory_view(sid: str):
+    lab = app.state.lab
+    with lab.engine.connect() as db:
+        try:
+            return knowledge.inspect(lab, db, sid)
+        except ValueError:
+            raise HTTPException(404, "Unknown study") from None
+
+
+@app.post("/api/memory/{sid}/{example}/{action}")
+def memory_action(sid: str, example: str, action: Literal["archive", "restore"]):
+    lab = app.state.lab
+    try:
+        with lab.engine.begin() as db:
+            knowledge.archive(lab, db, sid, example, action == "archive")
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+    return {"ok": True}

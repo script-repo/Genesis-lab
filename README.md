@@ -1,6 +1,8 @@
 # Genesis Lab
 
-**v0.7.0 · Workstation trials and release reports**
+**v0.8.0 · Shared practice memory**
+
+[Phase 8 memory guide](docs/PHASE8.md) · Inspect recent cases, verified solutions and strategy outcomes. Archive examples reversibly and carry retrieval preferences to another machine.
 
 [Phase 7 runbook](docs/PHASE7.md) · Run an isolated rehearsal, test reboot recovery and compare a restored study with its source. [Example audit](examples/phase7/source/report.md) uses a simulated solver.
 

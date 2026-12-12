@@ -6,7 +6,7 @@ import time
 import httpx
 import sqlalchemy as sa
 
-from . import neural
+from . import knowledge, neural
 from .formula import canonical, evaluate, prompt
 from .providers import ERRORS, answer, choice
 
@@ -87,7 +87,18 @@ def cosine(a, b):
     return score
 
 
-def rank(call, policy, target, examples, history):
+def search_cache(call, endpoint, sid, target):
+    namespace = "genesis-" + sid
+    data = call(
+        endpoint.url + "/long-term-memory/search?optimize_query=false",
+        {"text": canonical(target), "limit": 8, "namespace": {"eq": namespace}},
+    )
+    if not isinstance(data["memories"], list):
+        raise TypeError("Invalid memory response")
+    return {m["text"] for m in data["memories"][:8] if m.get("namespace") == namespace}
+
+
+def rank(call, policy, target, examples, history, sid=None):
     if len(examples) < 2:
         return examples
     scores = {}
@@ -98,7 +109,7 @@ def rank(call, policy, target, examples, history):
         ) / len(target["pairs"])
         scores[e["id"]] = (
             1 / (1 + mae)
-            + (sum(outcomes) + 1) / (len(outcomes) + 2)
+            + e.get("priority", (sum(outcomes) + 1) / (len(outcomes) + 2))
             + 0.1 / (1 + index)
         )
     text = canonical(target)
@@ -117,13 +128,9 @@ def rank(call, policy, target, examples, history):
                 scores[e["id"]] += v / 4
         except ERRORS:
             pass
-    if policy.redis:
+    if policy.redis and sid:
         try:
-            data = call(
-                policy.redis.url + "/long-term-memory/search?optimize_query=false",
-                {"text": text, "limit": 8},
-            )
-            matches = {m["text"] for m in data["memories"]}
+            matches = search_cache(call, policy.redis, sid, target)
             for e in examples:
                 if canonical(e["content"]) in matches:
                     scores[e["id"]] += 0.15
@@ -135,11 +142,19 @@ def rank(call, policy, target, examples, history):
 def index(lab, sid, key, policy):
     if policy.redis:
         with lab.engine.connect() as db:
-            e = lab.e
-            content = db.scalar(
-                sa.select(e.c.content)
-                .select_from(lab.a.join(e).outerjoin(lab.r))
-                .where(lab.a.c.problem == key, lab.r.c.id.is_(None))
+            family = db.scalar(
+                sa.select(lab.p.c.family).where(lab.p.c.study == sid, lab.p.c.id == key)
+            )
+            rows = knowledge.evidence(lab, db, sid, family)
+            eligible = knowledge.classify(rows)
+            source = db.scalar(sa.select(lab.a.c.id).where(lab.a.c.problem == key))
+            content = next(
+                (
+                    r.content
+                    for r in rows
+                    if r.source == source and eligible.get(r.id) == "active"
+                ),
+                None,
             )
         if content:
             try:
@@ -147,7 +162,12 @@ def index(lab, sid, key, policy):
                     lab,
                     sid,
                     policy.redis.url + "/long-term-memory/",
-                    {"memories": [{"text": canonical(content)}], "deduplicate": True},
+                    {
+                        "memories": [
+                            {"text": canonical(content), "namespace": "genesis-" + sid}
+                        ],
+                        "deduplicate": True,
+                    },
                 )
             except ERRORS:
                 pass
@@ -169,7 +189,7 @@ def plan(lab, sid, key, profile, policy):
             .order_by(p.c.sequence.desc())
         ).all()
         network = neural.forecast(lab, db, sid, row.request["target"])
-        examples = lab.eligible(db, sid, family, 16)
+        examples = lab.eligible(db, sid, family, 16, adaptive=True)
 
     def call(url, body):
         return auxiliary(lab, sid, url, body)
@@ -219,7 +239,7 @@ def plan(lab, sid, key, profile, policy):
             model = specialist
             reason = "specialist trial" if len(trials) < 2 else "higher pass rate"
     target = row.request["target"]
-    chosen = rank(call, policy, target, examples, history)
+    chosen = rank(call, policy, target, examples, history, sid)
     while True:
         text = prompt(target, [e["content"] for e in chosen])
         if len(text.encode()) + profile.tokens + 128 <= policy.context:
@@ -237,7 +257,7 @@ def plan(lab, sid, key, profile, policy):
         "examples": len(chosen),
     }
     with lab.engine.begin() as db:
-        valid = {e["id"] for e in lab.eligible(db, sid, family, 16)}
+        valid = {e["id"] for e in lab.eligible(db, sid, family, 16, adaptive=True)}
         if any(e["id"] not in valid for e in chosen):
             raise RuntimeError("Revoked example")
         db.execute(

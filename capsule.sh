@@ -4,8 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 umask 077
 case "${1:-}" in
-  report|trial|export|import|replay|bind) ;;
-  *) echo 'Usage: ./capsule.sh trial|report|export|import|replay|bind --help' >&2; exit 2 ;;
+  memory|memory-set|memory-benchmark|report|trial|export|import|replay|bind) ;;
+  *) echo 'Usage: ./capsule.sh memory|memory-set|memory-benchmark|trial|report|export|import|replay|bind --help' >&2; exit 2 ;;
 esac
 tools=(uv)
 if [[ $1 == export || $1 == import ]]; then tools+=(minisign age zstd); fi
