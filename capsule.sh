@@ -4,10 +4,12 @@ set -euo pipefail
 cd "$(dirname "$0")"
 umask 077
 case "${1:-}" in
-  export|import|replay|bind) ;;
-  *) echo 'Usage: ./capsule.sh export|import|replay|bind --help' >&2; exit 2 ;;
+  report|trial|export|import|replay|bind) ;;
+  *) echo 'Usage: ./capsule.sh trial|report|export|import|replay|bind --help' >&2; exit 2 ;;
 esac
-for tool in uv minisign age zstd; do
+tools=(uv)
+if [[ $1 == export || $1 == import ]]; then tools+=(minisign age zstd); fi
+for tool in "${tools[@]}"; do
   command -v "$tool" >/dev/null || { echo "Missing host tool: $tool" >&2; exit 2; }
 done
 password=$(sed -n 's/^GENESIS_PASSWORD=//p' .env)

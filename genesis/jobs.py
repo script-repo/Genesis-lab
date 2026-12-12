@@ -77,7 +77,9 @@ class Lab(Memory):
             self.runtime.update().where(self.runtime.c.key == key).values(value=value)
         )
 
-    def schedule(self, name, delay, rounds=0, mode="fixed", training=False):
+    def schedule(
+        self, name, delay, rounds=0, mode="fixed", training=False, *, expected=None
+    ):
         with self.engine.begin() as db:
             profile = Profile.model_validate(
                 db.scalar(
@@ -86,6 +88,8 @@ class Lab(Memory):
                     )
                 )
             )
+            if expected is not None and profile != expected:
+                raise ValueError("Settings changed during preflight")
             routing = None
             if mode != "fixed":
                 if mode not in ("adaptive", "hybrid") or rounds or not profile.url:
@@ -242,8 +246,7 @@ class Lab(Memory):
                     return
             start = time.monotonic()
             response, usage = profile.solve(text)
-            if config:
-                usage["ms"] = round((time.monotonic() - start) * 1000)
+            usage = {**usage, "ms": round((time.monotonic() - start) * 1000)}
             hits = self.finish(
                 row.name,
                 key,

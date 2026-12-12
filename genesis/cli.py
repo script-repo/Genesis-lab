@@ -331,3 +331,65 @@ def bind(ctx: typer.Context, name: str, training: bool = False):
     from .jobs import Lab
 
     emit(transfer.bind(Lab(ctx.obj[0]), name, training))
+
+
+def publish_report(data, out):
+    from .release import save
+
+    try:
+        save(data, out)
+    except OSError as exc:
+        raise ValueError("Use a new, writable report directory") from exc
+    emit(
+        {
+            "study": data["study"],
+            "status": data["status"],
+            "replay": data["replay"],
+            "comparison": data.get("comparison"),
+        }
+    )
+
+
+@app.command()
+@guarded
+def report(
+    ctx: typer.Context,
+    name: str,
+    out: Annotated[Path, typer.Option()],
+    compare: Path | None = None,
+):
+    """Export sanitized Markdown and JSON. Optionally compare against the original report.json."""
+    from . import release
+    from .jobs import Lab
+
+    data = release.summary(Lab(ctx.obj[0]), name)
+    if compare:
+        try:
+            release.compare(data, compare)
+        except (ValueError, AttributeError, OSError) as exc:
+            raise ValueError("Unreadable reference report") from exc
+    publish_report(data, out)
+
+
+@app.command()
+@guarded
+def trial(
+    ctx: typer.Context,
+    name: str,
+    out: Annotated[Path, typer.Option()],
+    live: bool = False,
+    attach: bool = False,
+    cold_start: bool = False,
+):
+    """Start a three-round local trial with --live or observe an existing mission with --attach."""
+    from . import release
+    from .jobs import Lab
+
+    if live == attach or out.exists() or not name.strip() or len(name) > 60:
+        raise ValueError(
+            "Choose --live or --attach, a short mission name and a new output directory"
+        )
+    data = release.watch(Lab(ctx.obj[0]), name, attach, cold_start)
+    publish_report(data, out)
+    if data["status"] != "completed" or not data["audit"]:
+        raise ValueError("Trial incomplete. Inspect mission status before continuing")

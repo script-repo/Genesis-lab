@@ -1,4 +1,4 @@
-# Genesis Lab 0.6.0 • workstation guide
+# Genesis Lab 0.7.0 • workstation guide
 
 ## Install
 

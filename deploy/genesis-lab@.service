@@ -1,0 +1,21 @@
+[Unit]
+Description=Genesis Lab Compose stack at %f
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=20
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=%f
+ExecStart=/usr/bin/env docker compose up --no-build -d --wait
+ExecStop=/usr/bin/env docker compose stop --timeout 150
+TimeoutStartSec=240
+TimeoutStopSec=360
+Restart=on-failure
+RestartSec=15
+UMask=0077
+
+[Install]
+WantedBy=default.target

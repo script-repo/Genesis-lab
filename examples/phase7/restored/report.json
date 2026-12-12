@@ -1,0 +1,307 @@
+{
+  "active": 4,
+  "agents": {
+    "explorer": "eecb483c-9e40-413a-aa5c-2b5697aacc8f",
+    "solver": "0a16423c-d6ad-43cf-8221-31f444a69a92"
+  },
+  "audit": {
+    "baseline": 15,
+    "delta": 4,
+    "losses": 0,
+    "policy": 4,
+    "still_active": true,
+    "tested": 19,
+    "wins": 4
+  },
+  "calls_used": 0,
+  "checkpoints": 0,
+  "comparison": "matched",
+  "environment": {
+    "database": "sqlite",
+    "kernel": "6.18.64",
+    "os": "Linux",
+    "package": "0.7.0",
+    "python": "3.12.14",
+    "source_sha256": "2d40d6f01160ddae35c7121b0d310f17ad7427c6f9fc748c50b019504308d6c3"
+  },
+  "evidence_sha256": "f741451bb67d07ab0f4915199e783f203e84bdb02544043282cc0870da51b02d",
+  "family_order": [
+    "linear",
+    "quadratic",
+    "absolute",
+    "modulo"
+  ],
+  "first_practice_ms": 2,
+  "fixture": true,
+  "format": "genesis-report/1",
+  "generated": "2026-12-12T19:27:29.268647+00:00",
+  "history": [
+    {
+      "outcome": "Promoted",
+      "parent": 0,
+      "round": 1,
+      "scores": {
+        "0": {
+          "family": [
+            3,
+            5,
+            2,
+            3
+          ],
+          "losses": 0,
+          "passes": 13,
+          "points": 144,
+          "seconds": 0.054,
+          "tokens": 768,
+          "wins": 0
+        },
+        "1": {
+          "family": [
+            3,
+            5,
+            6,
+            3
+          ],
+          "losses": 0,
+          "passes": 17,
+          "points": 156,
+          "reason": "Selected",
+          "seconds": 0.047,
+          "tokens": 768,
+          "wins": 4
+        },
+        "2": {
+          "family": [
+            6,
+            5,
+            2,
+            3
+          ],
+          "losses": 0,
+          "passes": 16,
+          "points": 156,
+          "reason": "Archived",
+          "seconds": 0.046,
+          "tokens": 768,
+          "wins": 3
+        }
+      },
+      "winner": 1
+    },
+    {
+      "outcome": "Promoted",
+      "parent": 1,
+      "round": 2,
+      "scores": {
+        "0": {
+          "family": [
+            3,
+            2,
+            2,
+            1
+          ],
+          "losses": 4,
+          "passes": 8,
+          "points": 144,
+          "seconds": 0.033,
+          "tokens": 768,
+          "wins": 0
+        },
+        "1": {
+          "family": [
+            3,
+            2,
+            6,
+            1
+          ],
+          "losses": 0,
+          "passes": 12,
+          "points": 156,
+          "seconds": 0.032,
+          "tokens": 768,
+          "wins": 0
+        },
+        "3": {
+          "family": [
+            3,
+            2,
+            6,
+            1
+          ],
+          "losses": 0,
+          "passes": 12,
+          "points": 156,
+          "reason": "Gain below two cases",
+          "seconds": 0.033,
+          "tokens": 780,
+          "wins": 0
+        },
+        "4": {
+          "family": [
+            6,
+            2,
+            6,
+            1
+          ],
+          "losses": 0,
+          "passes": 15,
+          "points": 168,
+          "reason": "Selected",
+          "seconds": 0.038,
+          "tokens": 768,
+          "wins": 3
+        }
+      },
+      "winner": 4
+    },
+    {
+      "outcome": "Retained",
+      "parent": 4,
+      "round": 3,
+      "scores": {
+        "0": {
+          "family": [
+            3,
+            2,
+            3,
+            2
+          ],
+          "losses": 6,
+          "passes": 10,
+          "points": 144,
+          "seconds": 0.053,
+          "tokens": 768,
+          "wins": 0
+        },
+        "4": {
+          "family": [
+            6,
+            2,
+            6,
+            2
+          ],
+          "losses": 0,
+          "passes": 16,
+          "points": 168,
+          "seconds": 0.048,
+          "tokens": 768,
+          "wins": 0
+        },
+        "5": {
+          "family": [
+            6,
+            2,
+            6,
+            2
+          ],
+          "losses": 0,
+          "passes": 16,
+          "points": 168,
+          "reason": "Gain below two cases",
+          "seconds": 0.051,
+          "tokens": 780,
+          "wins": 0
+        },
+        "6": {
+          "family": [
+            6,
+            2,
+            6,
+            2
+          ],
+          "losses": 0,
+          "passes": 16,
+          "points": 168,
+          "reason": "Gain below two cases",
+          "seconds": 0.05,
+          "tokens": 780,
+          "wins": 0
+        }
+      },
+      "winner": 4
+    },
+    {
+      "outcome": "Audit",
+      "parent": 4,
+      "round": 3,
+      "scores": {
+        "0": {
+          "family": [
+            4,
+            4,
+            4,
+            3
+          ],
+          "losses": 4,
+          "passes": 15,
+          "points": 144,
+          "seconds": 0.045,
+          "tokens": 768,
+          "wins": 0
+        },
+        "4": {
+          "family": [
+            6,
+            4,
+            6,
+            3
+          ],
+          "losses": 0,
+          "passes": 19,
+          "points": 168,
+          "seconds": 0.046,
+          "tokens": 768,
+          "wins": 0
+        }
+      },
+      "winner": 4
+    }
+  ],
+  "later_practice_median_ms": 1,
+  "local_responses": 348,
+  "measurements": 2274,
+  "mismatches": 0,
+  "model_id_sha256": "800fec4176e6f51763ba24c083f36d8e2e25fa83a8b33010b1a410c7ac9f73cc",
+  "objective": "formula-v1",
+  "parents": [
+    1,
+    2
+  ],
+  "practice": {
+    "absolute": {
+      "attempts": 9,
+      "passes": 9
+    },
+    "linear": {
+      "attempts": 9,
+      "passes": 9
+    },
+    "modulo": {
+      "attempts": 9,
+      "passes": 9
+    },
+    "quadratic": {
+      "attempts": 9,
+      "passes": 9
+    }
+  },
+  "providers": null,
+  "replay": "verified",
+  "resume_eligible": false,
+  "rollbacks": 0,
+  "settings": null,
+  "source": "imported",
+  "splits": {
+    "audit": 24,
+    "discarded": 0,
+    "evaluation": 72,
+    "practice": 36
+  },
+  "status": "paused",
+  "study": "c8fc3ec5-e01f-4b46-8b8a-15bb9ca81525",
+  "telemetry": null,
+  "tokens": {
+    "completion_tokens": null,
+    "prompt_tokens": null
+  }
+}

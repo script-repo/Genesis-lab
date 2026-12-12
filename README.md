@@ -1,6 +1,8 @@
 # Genesis Lab
 
-**v0.6.0 · Neural routing and encrypted study transfer**
+**v0.7.0 · Workstation trials and release reports**
+
+[Phase 7 runbook](docs/PHASE7.md) · Run an isolated rehearsal, test reboot recovery and compare a restored study with its source. [Example audit](examples/phase7/source/report.md) uses a simulated solver.
 
 [Phase 6 setup and transfer guide](docs/PHASE6.md) · Enable CPU training on adaptive local practice missions with 48+ cases. Export signed, encrypted studies for offline replay and continuation on a second machine.
 

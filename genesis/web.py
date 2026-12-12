@@ -71,7 +71,7 @@ def health():
     return {
         "database": "online",
         "worker": "online" if time.time() - beat < 140 else "stale",
-        "version": "0.6.0",
+        "version": "0.7.0",
     }
 
 

@@ -12,4 +12,5 @@ lab.toml
 build/
 dist/
 backups/
+/reports/
 /routing/local.toml

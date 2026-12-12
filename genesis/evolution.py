@@ -64,7 +64,8 @@ def offspring(state, order, sources):
                 )
                 options.append((genes, [parent], f"{f} · {label}"))
     if not options:
-        raise RuntimeError("No new strategies")
+        # No verified examples and all measurement toggles tried is a valid null result.
+        return []
     offer(*options[0])
     for donor in reversed(range(1, len(population) - 1)):
         if donor == parent:
@@ -178,6 +179,8 @@ def adjudicate(panel):
     winner = parent
     outcome = "Audit" if panel["audit"] else "Retained"
     if not panel["audit"]:
+        if not panel["children"]:
+            outcome = "No new candidates"
         if parent and (
             old["passes"] + 2 <= base["passes"]
             or any(
