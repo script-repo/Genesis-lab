@@ -5,3 +5,9 @@ __pycache__/
 lab.toml
 !examples/lab.toml
 .venv/
+
+*.egg-info/
+.ruff_cache/
+*.sqlite*
+build/
+dist/

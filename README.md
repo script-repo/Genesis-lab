@@ -1,6 +1,23 @@
 # Genesis Lab
 
-**MVP specification · v0.1 · implementation pending**
+**Phase 2 · local practice, verified memory and offline replay**
+
+## Run a local study
+
+Install uv and Python 3.12+. This demo enumerates integer coefficients using only the visible observations. No model download, GPU, account or network is required after dependency installation.
+
+```sh
+uv sync --frozen
+export GENESIS_DB_URL=sqlite:///lab.sqlite
+uv run genesis init
+uv run genesis create curves
+uv run genesis practice curves --count 8
+uv run genesis recall curves linear --role explorer
+uv run genesis similar curves linear '[[1,3],[2,5]]'
+uv run genesis replay curves
+```
+
+Each invocation opens the same on-disk database. For your own local model use a separate study and [the live setup](docs/PHASE2.md). The offline fixture tests plumbing. Its scores are not evidence of model learning.
 
 Can a local agent learn which strategy solves a task, retain that skill across restarts and carry it to another machine? Genesis runs a controlled experiment on an Ubuntu workstation to answer that question.
 
@@ -14,7 +31,7 @@ The first demo gives an agent a small table of measurements. It must discover a 
 | [Example configuration](examples/lab.toml) | Proposed defaults for a single 8 GB GPU |
 | [Scoring examples](examples/gates.json) | Worked promotion and rejection cases |
 
-Run `python3 -m unittest discover -s tests -v` with Python 3.11+ to check the handoff examples. These checks need no GPU, model, provider keys or database. The Genesis CLI and services described in the spec are deliverables for the implementation team.
+See [Phase 2 operations](docs/PHASE2.md) for PostgreSQL, live inference, tests and current limitations. The larger MVP documents describe the target contract.
 
 ## Design commitments
 
