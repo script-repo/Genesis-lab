@@ -1,0 +1,25 @@
+[lab]
+database_env = "GENESIS_DB_URL"
+cache = "off"
+decision = "rules"
+max_inflight = 1
+rounds = 3
+max_local_calls = 320
+wall_seconds = 10800
+[local]
+base_url = "http://127.0.0.1:10100/inference/v1"
+model = "REPLACE_WITH_DISCOVERED_ID"
+temperature = 0
+max_output_tokens = 256
+timeout_seconds = 120
+[remote]
+enabled = false
+allowed_hosts = []
+max_requests_per_day = 0
+max_tokens_per_day = 0
+interactive_reserve_fraction = 0.25
+max_cost_microusd_per_month = 0
+retain_output = false
+[export]
+signing_key_env = "GENESIS_SIGNING_KEY_PATH"
+format = "genesis/1"

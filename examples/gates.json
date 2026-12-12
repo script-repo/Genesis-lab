@@ -1,0 +1,9 @@
+[
+ {"case":"promote","base":14,"old":[4,4,3,3],"new":[5,5,3,3],"tokens":[100,125],"complete":true,"expected":true},
+ {"case":"weak gain","base":14,"old":[4,4,3,3],"new":[5,4,3,3],"tokens":[100,99],"complete":true,"expected":false},
+ {"case":"regression","base":14,"old":[4,4,3,3],"new":[2,6,5,3],"tokens":[100,99],"complete":true,"expected":false},
+ {"case":"cost","base":14,"old":[4,4,3,3],"new":[5,5,3,3],"tokens":[100,126],"complete":true,"expected":false},
+ {"case":"incomplete","base":14,"old":[4,4,3,3],"new":[5,5,3,3],"tokens":[100,99],"complete":false,"expected":false},
+ {"case":"below baseline","base":17,"old":[4,4,3,3],"new":[5,5,3,3],"tokens":[100,99],"complete":true,"expected":false},
+ {"case":"unknown usage","base":14,"old":[4,4,3,3],"new":[5,5,3,3],"tokens":[100,null],"complete":true,"expected":false}
+]
