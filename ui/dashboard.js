@@ -124,6 +124,7 @@ $("new").onclick = act(() => {
     c.minutes +
     " min";
   $("route").value = "fixed";
+  $("training").value = "off";
   limits();
   show("launch");
 });
@@ -132,14 +133,16 @@ $("mission").onsubmit = act(async () => {
     await api("missions", {
       name: $("name").value,
       mode: $("route").value,
+      training: $("training").value === "train",
       delay: Number($("delay").value),
       rounds: Number($("rounds").value),
     })
   ).id;
   $("launch").close();
+  const training = $("training").value === "train";
   const evolving = Number($("rounds").value);
   $("mission").reset();
-  await navigate(evolving ? "Evolution" : "Overview");
+  await navigate(evolving ? "Evolution" : training ? "Routing" : "Overview");
 });
 $("settings").onclick = act(setup);
 document
@@ -380,8 +383,11 @@ async function refresh() {
   renderStatus(job);
   details(job, rows, evolution);
   if (page === "Routing") {
-    const config = await api("routing");
-    if (ticket === revision) renderRouting(job, rows, config);
+    const [config, learning] = await Promise.all([
+      api("routing"),
+      job ? api("learning/" + selected) : null,
+    ]);
+    if (ticket === revision) renderRouting(job, rows, config, learning);
   }
   if (first && !data.settings.model) setup();
   first = false;
@@ -426,6 +432,10 @@ function limits() {
   const rounds = Number($("rounds").value);
   $("route").disabled = !!rounds || !state.settings.url;
   if ($("route").disabled) $("route").value = "fixed";
+  const adaptive = $("route").value === "adaptive";
+  $("trainingOptions").hidden = !adaptive || state.settings.cases < 48;
+  $("trainingHint").hidden = !adaptive || state.settings.cases >= 48;
+  if ($("trainingOptions").hidden) $("training").value = "off";
   $("privacy").hidden = $("route").value !== "hybrid";
   const required = 108 * rounds + 48;
   const low = rounds && state.settings.calls < required;
@@ -679,7 +689,7 @@ setInterval(poll, 2000);
 resources().catch(report);
 setInterval(() => resources().catch(report), 10000);
 
-function renderRouting(job, rows, config) {
+function renderRouting(job, rows, config, learning) {
   const routed = rows.filter((r) => r.plan);
   const models = new Map(),
     judges = new Map();
@@ -709,6 +719,7 @@ function renderRouting(job, rows, config) {
     " specialist mappings · " +
     config.judges.length +
     " decision models</p>" +
+    neuralPanel(job, learning) +
     "<h3>Shared allowances</h3>" +
     (config.pools.length
       ? table(
@@ -766,7 +777,7 @@ function renderRouting(job, rows, config) {
         .map(({ plan: p, sequence, opinion: o }) => [
           sequence + 1,
           esc(p.model),
-          esc(p.reason),
+          esc(p.reason) + (p.network ? " · N" + p.network.number : ""),
           Math.round(p.confidence * 100) + "%",
           p.judges
             .map((j) =>
@@ -786,3 +797,71 @@ function renderRouting(job, rows, config) {
         ]),
     );
 }
+
+function neuralPanel(job, state) {
+  if (!state)
+    return "<h3>Neural router</h3><p>Off · Choose Adaptive local with 48 or more cases to enable CPU training for a new mission.</p>";
+  const label = state.revoked
+    ? "Blocked · revoked evidence"
+    : state.archived
+      ? "Archived · destination validation required"
+      : state.active
+        ? "N" + state.active + " active"
+        : "Rule baseline";
+  const restore =
+    ["completed", "paused", "exhausted"].includes(job.status) &&
+    !job.inflight &&
+    (state.enabled || state.active) &&
+    !state.archived;
+  return (
+    '<div class="row"><h3>Neural router · ' +
+    label +
+    "</h3>" +
+    (restore
+      ? '<button class="action" id="undoLearning">Rollback &amp; freeze</button>'
+      : "") +
+    "</div>" +
+    "<p>" +
+    state.count +
+    " primary outcomes · " +
+    (state.enabled && !state.archived && !state.revoked
+      ? "Next evaluation at " + state.next
+      : "Training suspended") +
+    " · Lower Brier is better</p>" +
+    table(
+      [
+        "Checkpoint",
+        "Train / test",
+        "Candidate",
+        "Rule",
+        "Incumbent",
+        "Decision",
+      ],
+      state.runs
+        .slice()
+        .reverse()
+        .map((r) => [
+          "N" + r.number,
+          r.trained + " / " + r.tested,
+          r.brier.toFixed(3),
+          r.rule.toFixed(3),
+          r.incumbent.toFixed(3),
+          r.accepted ? "Accepted" : "Retained incumbent",
+        ]),
+    )
+  );
+}
+$("list").addEventListener(
+  "click",
+  act(async (e) => {
+    if (e.target.id !== "undoLearning") return;
+    if (
+      confirm(
+        "Restore the previous neural checkpoint and stop training this mission?",
+      )
+    ) {
+      await api("learning/" + selected + "/rollback", {});
+      await refresh();
+    }
+  }),
+);

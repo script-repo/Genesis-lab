@@ -1,4 +1,4 @@
-# Genesis Lab 0.5.0 • workstation guide
+# Genesis Lab 0.6.0 • workstation guide
 
 ## Install
 
@@ -44,4 +44,4 @@ Run `./lab.sh restore backups/NAME.dump` using the actual filename. Restore vali
 
 ## Scope
 
-This release schedules formula-v1 practice and [evolution tournaments](EVOLUTION.md). Names label missions. See [adaptive local and opt-in hybrid practice](ROUTING.md). Free-form goals, neural training and portable learning capsules remain roadmap items. See [delivery plan](DELIVERY.md).
+This release schedules formula-v1 practice and [evolution tournaments](EVOLUTION.md). Names label missions. See [adaptive local and opt-in hybrid practice](ROUTING.md). See [neural routing and portable studies](PHASE6.md) for training and transfer. Free-form goals remain a roadmap item. See [delivery plan](DELIVERY.md).

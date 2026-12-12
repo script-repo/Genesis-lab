@@ -130,7 +130,7 @@
         </button>
       </nav>
       <div class="foot">
-        <strong id="health">Connecting…</strong><br />Local workspace · v0.5
+        <strong id="health">Connecting…</strong><br />Local workspace · v0.6
       </div>
     </aside>
     <main>
@@ -292,6 +292,16 @@
             </option>
           </select></label
         >
+        <label id="trainingOptions" hidden
+          >Neural router<select id="training">
+            <option value="off">Off · use routing rules</option>
+            <option value="train">Train on local outcomes · CPU</option>
+          </select></label
+        >
+        <p id="trainingHint" hidden>
+          Set at least 48 practice cases to train a neural router. Only primary
+          solver cases count.
+        </p>
         <p id="privacy" hidden>
           On a local miss, the worker may send synthetic observations and
           formula instructions to a configured provider. Charges may apply

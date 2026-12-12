@@ -6,6 +6,7 @@ import time
 import httpx
 import sqlalchemy as sa
 
+from . import neural
 from .formula import canonical, evaluate, prompt
 from .providers import ERRORS, answer, choice
 
@@ -167,6 +168,7 @@ def plan(lab, sid, key, profile, policy):
             .where(p.c.study == sid, p.c.family == family, p.c.split == "practice")
             .order_by(p.c.sequence.desc())
         ).all()
+        network = neural.forecast(lab, db, sid, row.request["target"])
         examples = lab.eligible(db, sid, family, 16)
 
     def call(url, body):
@@ -199,6 +201,8 @@ def plan(lab, sid, key, profile, policy):
         ):
             confidence = (confidence + calibrated) / 2
             j["active"] = True
+    if network:
+        confidence = network["probability"]
     model = primary
     reason = "primary"
     if (
@@ -224,6 +228,7 @@ def plan(lab, sid, key, profile, policy):
             raise RuntimeError("Insufficient context")
         chosen.pop()
     result = {
+        "network": network,
         "model": model,
         "reason": reason,
         "baseline": baseline,

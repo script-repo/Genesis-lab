@@ -5,6 +5,7 @@ import os
 import tomllib
 from itertools import product
 from pathlib import Path
+from typing import Annotated
 from urllib.parse import urlsplit
 
 import httpx
@@ -134,7 +135,7 @@ def doctor(ctx: typer.Context, offline_only: bool = False):
 @guarded
 def init(ctx: typer.Context):
     migrate(ctx.obj[0])
-    emit({"schema": "004"})
+    emit({"schema": "005"})
 
 
 @app.command()
@@ -221,8 +222,16 @@ def revoke(ctx: typer.Context, name: str, example: str):
 
 @app.command()
 @guarded
-def replay(ctx: typer.Context, name: str):
-    emit(Memory(ctx.obj[0]).replay(name))
+def replay(ctx: typer.Context, name: str, offline: bool = False):
+    """Score local attempts. Add --offline to verify a settled study's full evidence."""
+    if offline:
+        from . import transfer
+        from .jobs import Lab
+
+        data = capsule_call(lambda: transfer.snapshot(Lab(ctx.obj[0]), name))
+        emit({**data["replay"], "panels": len(data["panels"]), "mismatches": 0})
+    else:
+        emit(Memory(ctx.obj[0]).replay(name))
 
 
 @app.command()
@@ -249,3 +258,76 @@ def acknowledge_meter(ctx: typer.Context, pool: str, verified: bool = False):
             t.update().where(t.c.pool == pool, t.c.until == METER_BLOCK).values(until=0)
         ).rowcount
     emit({"blocks_released": count})
+
+
+def capsule_call(fn):
+    import tarfile
+
+    try:
+        return fn()
+    except (
+        OSError,
+        tarfile.TarError,
+        KeyError,
+        TypeError,
+        IndexError,
+        ArithmeticError,
+        RecursionError,
+        AttributeError,
+    ) as exc:
+        raise ValueError(
+            "Check capsule, signing tools, credentials and evidence format"
+        ) from exc
+
+
+@app.command("export")
+@guarded
+def export_capsule(
+    ctx: typer.Context,
+    name: str,
+    out: Annotated[Path, typer.Option()],
+    sign_key: Annotated[Path, typer.Option()],
+    recipient_file: Annotated[Path, typer.Option()],
+):
+    """Export one settled synthetic study. Requires age, minisign and zstd."""
+    from . import envelope, transfer
+    from .jobs import Lab
+
+    data = capsule_call(lambda: transfer.snapshot(Lab(ctx.obj[0]), name))
+    emit(
+        {
+            "logical": capsule_call(
+                lambda: envelope.write(data, out, sign_key, recipient_file)
+            )
+        }
+    )
+
+
+@app.command("import")
+@guarded
+def import_capsule(
+    ctx: typer.Context,
+    path: Path,
+    identity: Annotated[Path, typer.Option()],
+    trust: Annotated[Path, typer.Option()],
+    dry_run: bool = False,
+):
+    """Verify, replay and optionally install an encrypted study."""
+    from . import transfer
+    from .jobs import Lab
+
+    emit(
+        capsule_call(
+            lambda: transfer.restore(Lab(ctx.obj[0]), path, identity, trust, dry_run)
+        )
+    )
+
+
+@app.command()
+@guarded
+def bind(ctx: typer.Context, name: str, training: bool = False):
+    """Bind an imported mission to saved local settings without starting it."""
+    from . import transfer
+    from .jobs import Lab
+
+    emit(transfer.bind(Lab(ctx.obj[0]), name, training))

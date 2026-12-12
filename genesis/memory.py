@@ -232,7 +232,7 @@ class Memory:
             )
             return key, prompt(request["target"], request["examples"])
 
-    def finish(self, name, key, raw, usage=None):
+    def finish(self, name, key, raw, usage=None, *, on_scored=None):
         with self.engine.begin() as db:
             sid = self.study(db, name).id
             row = db.execute(
@@ -267,6 +267,8 @@ class Memory:
                         id=uid(), source=aid, content=content, checksum=digest(content)
                     )
                 )
+            if on_scored is not None:
+                on_scored(self, db, sid)
             return hits
 
     def replay(self, name):

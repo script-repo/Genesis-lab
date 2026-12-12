@@ -8,7 +8,7 @@ import httpx
 import sqlalchemy as sa
 from pydantic import Field, model_validator
 
-from . import policy, providers, router
+from . import neural, policy, providers, router
 from .cli import offline
 from .endpoint import Endpoint
 from .evolution import initial
@@ -65,6 +65,8 @@ class Lab(Memory):
     def __init__(self, db):
         super().__init__(db)
         meta = sa.MetaData()
+        self.learners = sa.Table("learners", meta, autoload_with=db)
+        self.transfers = sa.Table("transfers", meta, autoload_with=db)
         self.ledger = sa.Table("allowances", meta, autoload_with=db)
         self.evo = Tournaments(self)
         self.jobs = sa.Table("missions", meta, autoload_with=db)
@@ -75,7 +77,7 @@ class Lab(Memory):
             self.runtime.update().where(self.runtime.c.key == key).values(value=value)
         )
 
-    def schedule(self, name, delay, rounds=0, mode="fixed"):
+    def schedule(self, name, delay, rounds=0, mode="fixed", training=False):
         with self.engine.begin() as db:
             profile = Profile.model_validate(
                 db.scalar(
@@ -112,6 +114,14 @@ class Lab(Memory):
                     routing=routing,
                 )
             )
+            if training:
+                if mode != "adaptive" or profile.cases < neural.FIRST:
+                    raise ValueError(
+                        "Training needs adaptive practice and at least 48 cases"
+                    )
+                db.execute(
+                    self.learners.insert().values(study=sid, state=neural.initial())
+                )
             if rounds:
                 if not 1 <= rounds <= 4 or profile.calls < rounds * 108 + 48:
                     raise ValueError("Insufficient call limit")
@@ -126,6 +136,14 @@ class Lab(Memory):
             row = db.execute(
                 sa.select(j).where(j.c.study == sid).with_for_update()
             ).first()
+            if action == "resume":
+                origin = db.scalar(
+                    sa.select(self.transfers.c.state).where(
+                        self.transfers.c.study == sid
+                    )
+                )
+                if origin and not origin["bound"]:
+                    raise ValueError("Bind imported mission first")
             allowed = {
                 "pause": ["running", "queued"],
                 "resume": ["paused", "blocked"],
@@ -226,7 +244,13 @@ class Lab(Memory):
             response, usage = profile.solve(text)
             if config:
                 usage["ms"] = round((time.monotonic() - start) * 1000)
-            hits = self.finish(row.name, key, response, usage)
+            hits = self.finish(
+                row.name,
+                key,
+                response,
+                usage,
+                on_scored=neural.update if config else None,
+            )
             if config and hits == 12:
                 router.index(self, sid, key, config)
             elif config and row.routing["mode"] == "hybrid":

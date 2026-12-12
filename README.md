@@ -1,6 +1,8 @@
 # Genesis Lab
 
-**v0.5.0 · Adaptive inference**
+**v0.6.0 · Neural routing and encrypted study transfer**
+
+[Phase 6 setup and transfer guide](docs/PHASE6.md) · Enable CPU training on adaptive local practice missions with 48+ cases. Export signed, encrypted studies for offline replay and continuation on a second machine.
 
 [Phase 5 setup](docs/ROUTING.md) · Select **Adaptive local** for live practice. External APIs require explicit configuration and a **Hybrid** mission.
 

@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import policy, providers
+from . import neural, policy, providers
 from .jobs import Endpoint, Lab, Profile, engine
 from .memory import migrate
 
@@ -71,7 +71,7 @@ def health():
     return {
         "database": "online",
         "worker": "online" if time.time() - beat < 140 else "stale",
-        "version": "0.5.0",
+        "version": "0.6.0",
     }
 
 
@@ -96,6 +96,7 @@ def save(profile: Profile):
 
 
 class Mission(BaseModel):
+    training: bool = Field(default=False, strict=True)
     mode: Literal["fixed", "adaptive", "hybrid"] = "fixed"
     name: str = Field(
         min_length=1, max_length=60, pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._-]*$"
@@ -107,10 +108,18 @@ class Mission(BaseModel):
 @app.post("/api/missions")
 def create(m: Mission):
     try:
-        return {"id": app.state.lab.schedule(m.name.strip(), m.delay, m.rounds, m.mode)}
+        return {
+            "id": app.state.lab.schedule(
+                m.name.strip(), m.delay, m.rounds, m.mode, m.training
+            )
+        }
     except sa.exc.IntegrityError:
         raise HTTPException(409, "Choose a unique study name") from None
     except (OSError, httpx.HTTPError, KeyError, TypeError, AttributeError, ValueError):
+        if m.training:
+            raise HTTPException(
+                409, "Use adaptive local practice with 48+ cases and valid settings."
+            ) from None
         if m.mode != "fixed":
             raise HTTPException(
                 409,
@@ -251,3 +260,17 @@ def routing():
         "judges": [j.engine + "/" + j.model for j in config.judges],
         "context": config.context,
     }
+
+
+@app.get("/api/learning/{sid}")
+def learning(sid: str):
+    return neural.inspect(app.state.lab, sid)
+
+
+@app.post("/api/learning/{sid}/rollback")
+def rollback_learning(sid: str):
+    try:
+        neural.rollback(app.state.lab, sid)
+        return {"ok": True}
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None

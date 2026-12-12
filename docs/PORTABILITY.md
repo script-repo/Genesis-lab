@@ -1,5 +1,7 @@
 # Memory and portable studies
 
+For working v0.6 commands, supported records and limits, see the [Phase 6 operator guide](PHASE6.md). The following contract describes the broader design target.
+
 ## Persistence contract
 
 PostgreSQL is authoritative. Use UUIDs for stable identities, UTC timestamps, explicit schema versions, foreign keys and append-only revisions. Use JSONB for versioned payloads with application-level strict validation. The following are minimum logical fields in addition to ID and creation time.

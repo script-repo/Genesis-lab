@@ -379,3 +379,6 @@ nav svg {
   color: var(--canvas);
   font-weight: bold;
 }
+label[hidden] {
+  display: none;
+}

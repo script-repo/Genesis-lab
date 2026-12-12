@@ -182,7 +182,33 @@ class Tournaments:
                 state["active"] = summary["winner"]
                 state["progress"] = None
                 state["contenders"] = []
-                if data["audit"]:
+                if state.get("calibration"):
+                    state["phase"] = state.pop("calibration")
+                    active = state["active"]
+                    base = summary["scores"]["0"]
+                    candidate = summary["scores"][str(active)]
+                    if active and (
+                        candidate["passes"] < base["passes"]
+                        or not candidate["tokens"]
+                        or not base["tokens"]
+                        or 4 * candidate["tokens"] > 5 * base["tokens"]
+                    ):
+                        state["events"].append(
+                            {
+                                "from": active,
+                                "to": 0,
+                                "at": time.time(),
+                                "panel": state["panel"],
+                            }
+                        )
+                        state["active"] = 0
+                        changes["message"] = "Calibration failed · restored G0"
+                    else:
+                        changes["message"] = "Calibration passed"
+                    changes["status"] = (
+                        "completed" if state["phase"] == "complete" else "paused"
+                    )
+                elif data["audit"]:
                     state["phase"] = "complete"
                     changes["status"] = "completed"
                 elif state["round"] >= state["rounds"]:
@@ -244,6 +270,7 @@ class Tournaments:
             state = self.read(db, sid)
             if (
                 not state
+                or state.get("calibration")
                 or job.inflight
                 or job.status not in ("paused", "completed", "blocked", "exhausted")
             ):
