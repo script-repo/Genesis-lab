@@ -14,7 +14,19 @@ class Palette(unittest.TestCase):
         css = (Path(__file__).resolve().parents[1] / "ui/theme.css").read_text()
         colors = dict(re.findall(r"--(\w+): #([\da-fA-F]{6});", css))
         for surface in ("canvas", "panel", "selected"):
-            for ink in "text muted accent comparison success error control hover pressed".split():
+            for ink in [
+                "text",
+                "muted",
+                "accent",
+                "comparison",
+                "success",
+                "error",
+                "control",
+                "hover",
+                "pressed",
+            ]:
                 with self.subTest(surface=surface, ink=ink):
-                    ratio = (luminance(colors[ink]) + 0.05) / (luminance(colors[surface]) + 0.05)
+                    ratio = (luminance(colors[ink]) + 0.05) / (
+                        luminance(colors[surface]) + 0.05
+                    )
                     self.assertGreaterEqual(ratio, 3 if ink == "control" else 4.5)

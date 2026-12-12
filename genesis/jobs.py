@@ -3,52 +3,17 @@
 import logging
 import os
 import time
-from urllib.parse import urlsplit
 
 import httpx
 import sqlalchemy as sa
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import Field, model_validator
 
+from . import policy, providers, router
 from .cli import offline
+from .endpoint import Endpoint
 from .evolution import initial
 from .memory import Memory, uid
 from .tournaments import Tournaments
-
-
-class Endpoint(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    url: str = Field(default="", max_length=300)
-
-    @field_validator("url")
-    @classmethod
-    def loopback(cls, url):
-        if not url:
-            return ""
-        u = urlsplit(url)
-        if (
-            u.scheme != "http"
-            or u.hostname not in ("127.0.0.1", "::1")
-            or not u.port
-            or u.username is not None
-            or u.query
-            or u.fragment
-            or "\\" in url
-            or "%" in url
-            or not u.path.rstrip("/").endswith("/v1")
-        ):
-            raise ValueError("Use a loopback HTTP base URL with port and /v1")
-        return url.rstrip("/")
-
-    def models(self):
-        if not self.url:
-            return ["offline-v1"]
-        with httpx.Client(trust_env=False, timeout=5) as client:
-            data = client.get(self.url + "/models").raise_for_status().json()["data"]
-            return [
-                item["id"]
-                for item in data
-                if isinstance(item.get("id"), str) and item["id"] != "offline-v1"
-            ]
 
 
 class Profile(Endpoint):
@@ -100,6 +65,7 @@ class Lab(Memory):
     def __init__(self, db):
         super().__init__(db)
         meta = sa.MetaData()
+        self.ledger = sa.Table("allowances", meta, autoload_with=db)
         self.evo = Tournaments(self)
         self.jobs = sa.Table("missions", meta, autoload_with=db)
         self.runtime = sa.Table("runtime", meta, autoload_with=db)
@@ -109,7 +75,7 @@ class Lab(Memory):
             self.runtime.update().where(self.runtime.c.key == key).values(value=value)
         )
 
-    def schedule(self, name, delay, rounds=0):
+    def schedule(self, name, delay, rounds=0, mode="fixed"):
         with self.engine.begin() as db:
             profile = Profile.model_validate(
                 db.scalar(
@@ -118,6 +84,18 @@ class Lab(Memory):
                     )
                 )
             )
+            routing = None
+            if mode != "fixed":
+                if mode not in ("adaptive", "hybrid") or rounds or not profile.url:
+                    raise ValueError("Adaptive practice requires live inference")
+                config = policy.load()
+                if mode == "hybrid" and not config.pools:
+                    raise ValueError("No providers configured")
+                if config.specialists and not set(config.specialists.values()).issubset(
+                    profile.models()
+                ):
+                    raise ValueError("Unknown specialist")
+                routing = config.pin(mode)
             sid = uid()
             db.execute(self.s.insert().values(id=sid, name=name, seed=os.urandom(32)))
             for role in ("explorer", "solver"):
@@ -131,6 +109,7 @@ class Lab(Memory):
                     message="",
                     due=time.time() + delay * 60,
                     profile=profile.model_dump(),
+                    routing=routing,
                 )
             )
             if rounds:
@@ -211,6 +190,16 @@ class Lab(Memory):
                 return
             db.execute(update.values(status="running", deadline=deadline))
         try:
+            config = None
+            plan = None
+            if row.routing:
+                config = policy.load()
+                if (
+                    evolving
+                    or not profile.url
+                    or row.routing != config.pin(row.routing["mode"])
+                ):
+                    raise RuntimeError("Routing policy changed")
             genes, exclude = None, None
             if evolving:
                 practice = self.evo.step(row, profile)
@@ -220,17 +209,30 @@ class Lab(Memory):
             key, text = self.prepare(
                 row.name, profile.model, genes=genes, exclude=exclude
             )
+            if config:
+                plan, text = router.plan(self, sid, key, profile, config)
+                profile = profile.model_copy(update={"model": plan["model"]})
             with self.engine.begin() as db:
                 changed = db.execute(
                     update.where(
-                        j.c.status == "running", j.c.deadline > time.time()
+                        j.c.status == "running",
+                        j.c.deadline > time.time(),
+                        j.c.calls < profile.calls,
                     ).values(calls=j.c.calls + 1, inflight=key)
                 )
                 if not changed.rowcount:
                     return
+            start = time.monotonic()
             response, usage = profile.solve(text)
-            self.finish(row.name, key, response, usage)
+            if config:
+                usage["ms"] = round((time.monotonic() - start) * 1000)
+            hits = self.finish(row.name, key, response, usage)
+            if config and hits == 12:
+                router.index(self, sid, key, config)
+            elif config and row.routing["mode"] == "hybrid":
+                providers.opinion(self, sid, key, config)
         except (
+            OSError,
             ValueError,
             KeyError,
             TypeError,
@@ -240,9 +242,34 @@ class Lab(Memory):
             httpx.HTTPError,
         ) as exc:
             with self.engine.begin() as db:
+                if (
+                    config
+                    and plan
+                    and plan["model"] != row.profile["model"]
+                    and isinstance(exc, httpx.HTTPError)
+                ):
+                    db.execute(
+                        self.p.update()
+                        .where(self.p.c.id == key)
+                        .values(
+                            plan={
+                                **plan,
+                                "model": row.profile["model"],
+                                "reason": "specialist unavailable",
+                            }
+                        )
+                    )
                 changes = {
                     "errors": row.errors + 1,
-                    "message": type(exc).__name__ + " · Check model and connection",
+                    "message": str(exc)
+                    if isinstance(exc, RuntimeError)
+                    and str(exc)
+                    in {
+                        "Routing policy changed",
+                        "Insufficient context",
+                        "Revoked example",
+                    }
+                    else type(exc).__name__ + " · Check model and connection",
                     "due": time.time() + 5,
                 }
                 if row.errors >= 2 or isinstance(exc, RuntimeError):

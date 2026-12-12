@@ -21,6 +21,6 @@ opts=()
 if [[ -f /etc/ssl/certs/ca-certificates.crt ]]; then
   opts+=(--secret id=ca,src=/etc/ssl/certs/ca-certificates.crt)
 fi
-docker build "${opts[@]}" -t genesis-lab:0.4.0 .
+docker build "${opts[@]}" -t genesis-lab:0.5.0 .
 docker compose up --no-build -d --wait
 echo 'Genesis Lab ready at http://127.0.0.1:8080'

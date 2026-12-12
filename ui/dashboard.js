@@ -123,6 +123,7 @@ $("new").onclick = act(() => {
     " calls maximum · " +
     c.minutes +
     " min";
+  $("route").value = "fixed";
   limits();
   show("launch");
 });
@@ -130,6 +131,7 @@ $("mission").onsubmit = act(async () => {
   selected = (
     await api("missions", {
       name: $("name").value,
+      mode: $("route").value,
       delay: Number($("delay").value),
       rounds: Number($("rounds").value),
     })
@@ -162,7 +164,7 @@ document
 $("all").onclick = act(() => navigate("Experiments"));
 $("picker").onchange = act(() => {
   selected = $("picker").value;
-  return navigate("Overview");
+  return navigate(page === "Routing" ? "Routing" : "Overview");
 });
 function table(cols, rows) {
   return rows.length
@@ -234,8 +236,10 @@ function details(job, rows, evolution) {
     Missions: "Mission queue",
     Evolution: "Strategy lineage",
     Memory: "Verified practice examples",
+    Routing: "Inference routing",
   };
   $("listTitle").textContent = title[page];
+  if (page === "Routing") return;
   if (page === "Evolution") {
     renderEvolution(job, evolution);
     return;
@@ -375,6 +379,10 @@ async function refresh() {
   $("picker").value = selected;
   renderStatus(job);
   details(job, rows, evolution);
+  if (page === "Routing") {
+    const config = await api("routing");
+    if (ticket === revision) renderRouting(job, rows, config);
+  }
   if (first && !data.settings.model) setup();
   first = false;
 }
@@ -413,8 +421,12 @@ async function resources() {
     " GiB</div>";
 }
 
+$("route").onchange = limits;
 function limits() {
   const rounds = Number($("rounds").value);
+  $("route").disabled = !!rounds || !state.settings.url;
+  if ($("route").disabled) $("route").value = "fixed";
+  $("privacy").hidden = $("route").value !== "hybrid";
   const required = 108 * rounds + 48;
   const low = rounds && state.settings.calls < required;
   $("mission").querySelector(".primary").disabled = Boolean(low);
@@ -666,3 +678,111 @@ poll();
 setInterval(poll, 2000);
 resources().catch(report);
 setInterval(() => resources().catch(report), 10000);
+
+function renderRouting(job, rows, config) {
+  const routed = rows.filter((r) => r.plan);
+  const models = new Map(),
+    judges = new Map();
+  for (const { plan, usage, hits } of routed) {
+    const m = models.get(plan.model) ?? { count: 0, wins: 0, ms: 0 };
+    m.count++;
+    m.wins += Number(hits === 12);
+    m.ms += usage.ms;
+    models.set(plan.model, m);
+    for (const j of plan.judges) {
+      if (j.probability == null || plan.model !== job.profile.model) continue;
+      const score = judges.get(j.engine) ?? { count: 0, error: 0, base: 0 };
+      score.count++;
+      score.error += (j.probability - Number(hits === 12)) ** 2;
+      score.base += (plan.baseline - Number(hits === 12)) ** 2;
+      judges.set(j.engine, score);
+    }
+  }
+  $("list").innerHTML =
+    "<p>" +
+    (job
+      ? esc(job.name) + " · " + esc(job.routing?.mode ?? "fixed") + " · "
+      : "") +
+    config.context +
+    " current context budget · " +
+    Object.keys(config.specialists).length +
+    " specialist mappings · " +
+    config.judges.length +
+    " decision models</p>" +
+    "<h3>Shared allowances</h3>" +
+    (config.pools.length
+      ? table(
+          [
+            "Pool / model",
+            "Policy",
+            "Tokens used / held",
+            "Available",
+            "Cost ceiling used",
+            "Resets",
+            "Recovered",
+          ],
+          config.pools.map((p) => [
+            esc(p.pool + " / " + p.model),
+            esc(p.status),
+            p.used + " / " + p.reserved,
+            p.remaining,
+            "$" + (p.cost_bound / 1e6).toFixed(6),
+            date(p.reset * 1000),
+            p.recoveries + " / " + p.requests,
+          ]),
+        )
+      : "<p>External inference is off. Configure approved API pools in routing/local.toml to enable hybrid practice.</p>") +
+    "<h3>Local performance</h3>" +
+    table(
+      ["Solver", "Passed", "Mean latency"],
+      Array.from(models, ([name, m]) => [
+        esc(name),
+        m.wins + " / " + m.count,
+        Math.round(m.ms / m.count) + " ms",
+      ]),
+    ) +
+    "<h3>Decision benchmarks</h3><p>Lower Brier scores indicate more accurate forecasts on primary solver cases.</p>" +
+    table(
+      ["Engine", "Paired cases", "Brier", "Rule baseline"],
+      Array.from(judges, ([name, m]) => [
+        esc(name),
+        m.count,
+        (m.error / m.count).toFixed(3),
+        (m.base / m.count).toFixed(3),
+      ]),
+    ) +
+    "<h3>Decision history</h3>" +
+    table(
+      [
+        "Case",
+        "Solver",
+        "Reason",
+        "Primary forecast",
+        "Judges",
+        "Second opinion",
+      ],
+      routed
+        .reverse()
+        .map(({ plan: p, sequence, opinion: o }) => [
+          sequence + 1,
+          esc(p.model),
+          esc(p.reason),
+          Math.round(p.confidence * 100) + "%",
+          p.judges
+            .map((j) =>
+              esc(
+                j.engine +
+                  " " +
+                  (j.status ??
+                    j.choice +
+                      " " +
+                      Math.round(j.probability * 100) +
+                      "% pass" +
+                      (j.active ? " · active" : " · shadow")),
+              ),
+            )
+            .join("<br>") || "—",
+          esc(o ? o.provider + " · " + o.status : (p.denied ?? "—")),
+        ]),
+    );
+}

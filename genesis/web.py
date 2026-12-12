@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from . import policy, providers
 from .jobs import Endpoint, Lab, Profile, engine
 from .memory import migrate
 
@@ -70,7 +71,7 @@ def health():
     return {
         "database": "online",
         "worker": "online" if time.time() - beat < 140 else "stale",
-        "version": "0.4.0",
+        "version": "0.5.0",
     }
 
 
@@ -95,6 +96,7 @@ def save(profile: Profile):
 
 
 class Mission(BaseModel):
+    mode: Literal["fixed", "adaptive", "hybrid"] = "fixed"
     name: str = Field(
         min_length=1, max_length=60, pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._-]*$"
     )
@@ -105,10 +107,15 @@ class Mission(BaseModel):
 @app.post("/api/missions")
 def create(m: Mission):
     try:
-        return {"id": app.state.lab.schedule(m.name.strip(), m.delay, m.rounds)}
+        return {"id": app.state.lab.schedule(m.name.strip(), m.delay, m.rounds, m.mode)}
     except sa.exc.IntegrityError:
         raise HTTPException(409, "Choose a unique study name") from None
-    except ValueError:
+    except (OSError, httpx.HTTPError, KeyError, TypeError, AttributeError, ValueError):
+        if m.mode != "fixed":
+            raise HTTPException(
+                409,
+                "Check live practice settings, specialist IDs and routing/local.toml. Hybrid requires an approved pool.",
+            ) from None
         raise HTTPException(
             409, "Save settings with a sufficient call limit first"
         ) from None
@@ -155,11 +162,18 @@ def details(sid: str):
                 a.c.hits,
                 a.c.created,
                 a.c.usage,
+                p.c.plan,
+                lab.ledger.c.result.label("opinion"),
                 e.c.id.label("example"),
                 sa.case((r.c.id.is_(None), e.c.content)).label("verified"),
                 r.c.id.label("revoked"),
             )
-            .select_from(p.join(a).outerjoin(e).outerjoin(r))
+            .select_from(
+                p.join(a)
+                .outerjoin(e)
+                .outerjoin(r)
+                .outerjoin(lab.ledger, lab.ledger.c.problem == p.c.id)
+            )
             .where(p.c.study == sid, p.c.split == "practice")
             .order_by(p.c.sequence)
         )
@@ -217,3 +231,23 @@ def extend(sid: str):
     except (ValueError, RuntimeError) as exc:
         raise HTTPException(409, str(exc)) from None
     return {"ok": True}
+
+
+@app.get("/api/routing")
+def routing():
+    lab = app.state.lab
+    try:
+        config = policy.load()
+    except (ValueError, OSError):
+        raise HTTPException(
+            409, "Check routing/local.toml and file permissions"
+        ) from None
+    now = time.time()
+    with lab.engine.connect() as db:
+        rows = providers.history(db, lab.ledger, now)
+    return {
+        "pools": [providers.window(pool, rows, now) for pool in config.pools],
+        "specialists": config.specialists,
+        "judges": [j.engine + "/" + j.model for j in config.judges],
+        "context": config.context,
+    }

@@ -1,12 +1,14 @@
 # Genesis Lab
 
-**v0.4.0 · Behavioral evolution**
+**v0.5.0 · Adaptive inference**
+
+[Phase 5 setup](docs/ROUTING.md) · Select **Adaptive local** for live practice. External APIs require explicit configuration and a **Hybrid** mission.
 
 [Phase 4 walkthrough](docs/EVOLUTION.md) · In Settings set the call limit to 320, then select **Evolution · 1 round** when creating a mission. The offline demo uses simulated errors.
 
 Schedule formula discovery experiments, monitor your solver and inspect verified memory.
 
-## Install on Linux with Docker Engine and Compose v2
+## Install on Linux with Docker Engine and Compose v2.24+
 
 ```sh
 git clone https://github.com/script-repo/Genesis-lab.git

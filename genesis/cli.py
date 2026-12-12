@@ -134,7 +134,7 @@ def doctor(ctx: typer.Context, offline_only: bool = False):
 @guarded
 def init(ctx: typer.Context):
     migrate(ctx.obj[0])
-    emit({"schema": "003"})
+    emit({"schema": "004"})
 
 
 @app.command()
@@ -230,3 +230,22 @@ def replay(ctx: typer.Context, name: str):
 def similar(ctx: typer.Context, name: str, family: str, pairs: str):
     """Find verified analogues using observed points supplied as a JSON array."""
     emit(Memory(ctx.obj[0]).similar(name, family, json.loads(pairs)))
+
+
+@app.command()
+@guarded
+def acknowledge_meter(ctx: typer.Context, pool: str, verified: bool = False):
+    """Release a meter block after reconciling reservations and correcting provider limits."""
+    from .providers import METER_BLOCK
+
+    if not verified:
+        raise ValueError(
+            "Reconcile provider usage and limits first, then pass --verified"
+        )
+    engine = ctx.obj[0]
+    t = sa.Table("allowances", sa.MetaData(), autoload_with=engine)
+    with engine.begin() as db:
+        count = db.execute(
+            t.update().where(t.c.pool == pool, t.c.until == METER_BLOCK).values(until=0)
+        ).rowcount
+    emit({"blocks_released": count})

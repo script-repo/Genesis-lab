@@ -1,0 +1,45 @@
+# Copy to routing/local.toml. Keys belong only in .env.providers.
+context = 4096
+influence = false
+min_failures = 2
+# embeddings = { url = "http://127.0.0.1:8081/v1" }
+# embedding_model = "local-embed"
+# redis = { url = "http://127.0.0.1:8000/v1" }
+
+[specialists]
+# Use exact model IDs advertised by the same local gateway.
+# quadratic = "math-specialist"
+# modulo = "math-specialist"
+
+# [[judges]]
+# engine = "kev"
+# model = "kev-local"
+# url = "http://127.0.0.1:8091/v1"
+
+# [[judges]]
+# engine = "laya"
+# model = "laya-local"
+# url = "http://127.0.0.1:8092/v1"
+
+# Illustrative limits only. Read docs/ROUTING.md before enabling.
+# [[pools]]
+# id = "dedicated-free"
+# provider = "groq"
+# model = "replace-with-authorized-model"
+# plan = "free"
+# api_authorized = false
+# hard_cap_confirmed = false
+# rpm = 2
+# tpm = 6000
+# daily_requests = 12
+# daily_tokens = 20000
+# weekly_requests = 60
+# weekly_tokens = 100000
+# monthly_requests = 200
+# monthly_tokens = 400000
+# reserve_tokens = 5000
+# input_bound = 2048
+# output = 256
+# reset = "daily"
+# max_call_micro_usd = 0
+# monthly_micro_usd = 0

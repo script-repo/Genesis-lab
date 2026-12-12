@@ -1,8 +1,8 @@
 """Executable examples for the specification. No runtime dependencies."""
 import json
-from pathlib import Path
 import tomllib
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 

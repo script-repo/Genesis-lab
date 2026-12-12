@@ -1,8 +1,8 @@
-# Genesis Lab 0.4.0 • workstation guide
+# Genesis Lab 0.5.0 • workstation guide
 
 ## Install
 
-Use Linux with Docker Engine, BuildKit, Compose v2 supporting --wait, Git and several GB of free Docker storage. Allow extra space for builds and backups. Run as a user with Docker access. Reserve loopback ports 8080 and 55432. The first build downloads images and dependencies. It leaves GPU drivers, models and existing model servers alone.
+Use Linux with Docker Engine, BuildKit, Compose v2.24+ supporting --wait, Git and several GB of free Docker storage. Allow extra space for builds and backups. Run as a user with Docker access. Reserve loopback ports 8080 and 55432. The first build downloads images and dependencies. It leaves GPU drivers, models and existing model servers alone.
 
 Run ./install.sh from the checkout. For upgrades, back up first, keep the checkout directory, project name, named volume and .env password, pull changes and rerun the installer. The web service migrates PostgreSQL automatically. Existing CLI studies remain accessible through the CLI. The dashboard lists scheduled missions only. SQLite files stay separate. Avoid running a CLI worker against a dashboard study.
 
@@ -44,4 +44,4 @@ Run `./lab.sh restore backups/NAME.dump` using the actual filename. Restore vali
 
 ## Scope
 
-This release schedules formula-v1 practice and [evolution tournaments](EVOLUTION.md). Names label missions. Free-form goals, cloud accounts, neural training and portable learning capsules remain roadmap items. See [delivery plan](DELIVERY.md).
+This release schedules formula-v1 practice and [evolution tournaments](EVOLUTION.md). Names label missions. See [adaptive local and opt-in hybrid practice](ROUTING.md). Free-form goals, neural training and portable learning capsules remain roadmap items. See [delivery plan](DELIVERY.md).

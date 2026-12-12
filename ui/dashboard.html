@@ -99,6 +99,20 @@
               <path d="M4 19L10 10L17 14L21 4M13 4H21V12" /></svg></span
           >Evolution
         </button>
+        <button data-page="Routing">
+          <span
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              aria-hidden="true"
+            >
+              <path
+                d="M3 12H9L15 5H21M9 12L15 19H21M17 1L21 5L17 9M17 15L21 19L17 23"
+              /></svg></span
+          >Routing
+        </button>
         <button id="settings">
           <span
             ><svg
@@ -116,7 +130,7 @@
         </button>
       </nav>
       <div class="foot">
-        <strong id="health">Connecting…</strong><br />Local workspace · v0.4
+        <strong id="health">Connecting…</strong><br />Local workspace · v0.5
       </div>
     </aside>
     <main>
@@ -269,6 +283,20 @@
             <option value="4">Evolution · 4 rounds</option>
           </select></label
         >
+        <label
+          >Inference<select id="route">
+            <option value="fixed">Fixed local</option>
+            <option value="adaptive">Adaptive local · live practice</option>
+            <option value="hybrid">
+              Hybrid · allow configured external APIs
+            </option>
+          </select></label
+        >
+        <p id="privacy" hidden>
+          On a local miss, the worker may send synthetic observations and
+          formula instructions to a configured provider. Charges may apply
+          within your limits.
+        </p>
         <p id="summary"></p>
         <p id="requirements"></p>
         <div class="row">
