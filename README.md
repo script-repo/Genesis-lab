@@ -1,6 +1,10 @@
 # Genesis Lab
 
-**v0.9.0 · Agent populations**
+**v0.10.0 · Adaptive curriculum**
+
+[Start here · Six-month user guide](docs/USER_GUIDE.md) · [Printable PDF](docs/Genesis-Lab-User-Guide.pdf) · [Phase 10 reference](docs/PHASE10.md)
+
+Select **New mission → Adaptive curriculum** for 12 cases of numbers, words and lists. Review unaided checks by level, then extend the same course to keep its history.
 
 [Phase 9 population guide](docs/PHASE9.md) · Select **New mission → Agent population** to compare a general solver and four specialists on one local model. Inspect decisions in **Agents**.
 
@@ -14,7 +18,7 @@
 
 [Phase 4 walkthrough](docs/EVOLUTION.md) · In Settings set the call limit to 320, then select **Evolution · 1 round** when creating a mission. The offline demo uses simulated errors.
 
-Schedule formula discovery experiments, monitor your solver and inspect verified memory.
+Run local learning experiments, monitor your solver and inspect verified results.
 
 ## Install on Linux with Docker Engine and Compose v2.24+
 

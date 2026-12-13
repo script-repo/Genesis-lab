@@ -10,7 +10,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import insert, select
 
-from . import knowledge, population
+from . import curriculum, knowledge, population
 from .formula import FIELDS, Case, digest, evaluate, generate
 
 
@@ -172,16 +172,28 @@ class Memory:
             ):
                 raise ValueError("Use a separate study for a different model")
             jobs = self.s.metadata.tables["missions"]
-            team = db.scalar(select(jobs.c.population).where(jobs.c.study == sid))
-            if team and (
+            team, course = db.execute(
+                select(jobs.c.population, jobs.c.curriculum).where(jobs.c.study == sid)
+            ).first() or (False, False)
+            if (team or course) and (
                 family is not None or genes is not None or split != "practice"
             ):
-                raise ValueError("Population owns practice selection")
+                raise ValueError("Scheduled mode owns practice selection")
             pending = db.execute(
                 select(p)
                 .select_from(p.outerjoin(a))
                 .where(p.c.study == sid, a.c.id.is_(None))
             ).first()
+            if course:
+                jobs_row = db.execute(
+                    select(jobs.c.profile, jobs.c.status).where(jobs.c.study == sid)
+                ).one()
+                if (
+                    jobs_row.profile["model"] != model_id
+                    or jobs_row.status != "running"
+                ):
+                    raise ValueError("Use the scheduled curriculum worker")
+                return curriculum.lesson(self, db, study, model_id, pending, uid)
             if pending:
                 if (
                     pending.model_id != model_id
@@ -287,7 +299,11 @@ class Memory:
                 select(self.r.c.id).where(self.r.c.example.in_(row.source_ids))
             ):
                 raise ValueError("source revoked")
-            params, hits = Case(**row.case_data).score(raw)
+            params, hits = (
+                curriculum.score(row.case_data, raw)
+                if row.split == "curriculum"
+                else Case(**row.case_data).score(raw)
+            )
             aid = uid()
             db.execute(
                 insert(self.a).values(
@@ -311,12 +327,16 @@ class Memory:
             p, a = self.p, self.a
             scores = []
             for row in db.execute(
-                select(p.c.case_data, a.c.response, a.c.hits)
+                select(p.c.case_data, p.c.split, a.c.response, a.c.hits)
                 .select_from(p.join(a))
                 .where(p.c.study == sid)
                 .order_by(p.c.sequence)
             ):
-                hits = Case(**row.case_data).score(row.response)[1]
+                hits = (
+                    curriculum.score(row.case_data, row.response)[1]
+                    if row.split == "curriculum"
+                    else Case(**row.case_data).score(row.response)[1]
+                )
                 if hits != row.hits:
                     raise ValueError("replay mismatch")
                 scores.append(hits)

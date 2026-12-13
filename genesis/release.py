@@ -16,7 +16,8 @@ from pathlib import Path
 import psutil
 import sqlalchemy as sa
 
-from . import envelope, transfer
+from . import curriculum, envelope, transfer
+from .curriculum import DOMAINS
 from .formula import FIELDS
 from .jobs import Profile
 
@@ -101,7 +102,7 @@ def summary(lab, name, monitor=None):
     data = {
         "format": "genesis-report/1",
         "generated": datetime.now(UTC).isoformat(),
-        "objective": "formula-v1",
+        "objective": "curriculum-v1" if job and job.curriculum else "formula-v1",
         "study": sid,
         "status": job.status if job else "cli",
         "environment": {
@@ -114,7 +115,7 @@ def summary(lab, name, monitor=None):
         },
         "source": "imported" if origin else "local",
         "telemetry": monitor.samples if monitor else None,
-        "family_order": list(FIELDS),
+        "family_order": list(DOMAINS if job and job.curriculum else FIELDS),
         "settings": {
             k: job.profile[k]
             for k in ("calls", "cases", "tokens", "interval", "minutes")
@@ -147,7 +148,7 @@ def summary(lab, name, monitor=None):
     state = study["evolution"]
     pop = snapshot["policies"]
     active = state["active"] if state else None
-    by_family = {f: {"attempts": 0, "passes": 0} for f in FIELDS}
+    by_family = {f: {"attempts": 0, "passes": 0} for f in data["family_order"]}
     measurements = 0
     uses = []
     for problem, attempt in zip(
@@ -230,6 +231,16 @@ def summary(lab, name, monitor=None):
             "cost_ceiling_micro_usd": sum(r.cost for r in ledger),
         },
     )
+    if "curriculum" in study:
+        lessons = [
+            {
+                **p["request"]["lesson"],
+                "hits": a["hits"],
+                "invalid": a["response"] == "{}",
+            }
+            for p, a in zip(snapshot["problems"], snapshot["attempts"], strict=True)
+        ]
+        data["curriculum"] = curriculum.report(lessons)["summary"]
     return data
 
 
@@ -270,7 +281,26 @@ def markdown(data):
             lines + ["", "Results withheld until a settled study passes replay.", ""]
         )
     audit = data["audit"]
-    if audit:
+    if "curriculum" in data:
+        lines += [
+            "",
+            "## Unaided checks by level",
+            "",
+            "| Subject | Level 1 | Level 2 | Level 3 | Reuse | Invalid replies |",
+            "|---|---:|---:|---:|---:|---:|",
+        ]
+        for r in data["curriculum"]:
+            cells = [
+                f"{wins}/{n}" if n else "—" for wins, n in [*r["levels"], r["reuse"]]
+            ]
+            lines.append(
+                "| " + " | ".join([r["domain"], *cells, str(r["invalid"])]) + " |"
+            )
+        lines += [
+            "",
+            "Reuse counts practice with a borrowed hint. Invalid replies include all cases.",
+        ]
+    elif audit:
         lines += [
             "",
             f"Latest paired audit · G0 {audit['baseline']}/24 · G{audit['policy']} {audit['tested']}/24 · {audit['wins']} wins, {audit['losses']} losses",
@@ -279,7 +309,8 @@ def markdown(data):
             lines.append("The tested policy is no longer active.")
     else:
         lines += ["", "No completed final audit."]
-    lines += ["", "| Practice family | Passed | Cases |", "|---|---:|---:|"]
+    label = "All lessons" if "curriculum" in data else "Practice family"
+    lines += ["", f"| {label} | Passed | Cases |", "|---|---:|---:|"]
     for f, c in data["practice"].items():
         lines.append(f"| {f} | {c['passes']} | {c['attempts']} |")
     lines += [
@@ -305,7 +336,9 @@ def markdown(data):
     if data["fixture"]:
         lines += [
             "",
-            "Simulated errors and usage. This run provides no hardware performance or model improvement evidence.",
+            "Offline enumeration checks the workflow only."
+            if "curriculum" in data
+            else "Simulated errors and usage. This run provides no hardware performance or model improvement evidence.",
         ]
     return "\n".join(line.rstrip() for line in lines) + "\n"
 

@@ -92,9 +92,10 @@ class Lab(Memory):
                 raise ValueError("Settings changed during preflight")
             routing = None
             team = mode == "population"
-            if team and (rounds or training):
-                raise ValueError("Population requires plain practice")
-            if not team and mode != "fixed":
+            course = mode == "curriculum"
+            if (course or team) and (rounds or training):
+                raise ValueError("Choose plain practice without training")
+            if not (course or team) and mode != "fixed":
                 if mode not in ("adaptive", "hybrid") or rounds or not profile.url:
                     raise ValueError("Adaptive practice requires live inference")
                 config = policy.load()
@@ -120,6 +121,7 @@ class Lab(Memory):
                     profile=profile.model_dump(),
                     routing=routing,
                     population=team,
+                    curriculum=course,
                 )
             )
             if training:
@@ -137,6 +139,43 @@ class Lab(Memory):
                     self.evo.states.insert().values(study=sid, state=initial(rounds))
                 )
             return sid
+
+    def extend_course(self, sid):
+        j = self.jobs
+        with self.engine.begin() as db:
+            job = db.execute(
+                sa.select(j).where(j.c.study == sid).with_for_update()
+            ).first()
+            profile = Profile.model_validate(
+                db.scalar(
+                    sa.select(self.runtime.c.value).where(
+                        self.runtime.c.key == "profile"
+                    )
+                )
+            )
+            if (
+                not job
+                or not job.curriculum
+                or job.status not in ("completed", "exhausted")
+                or job.inflight
+                or profile.model != job.profile["model"]
+                or profile.url != job.profile["url"]
+                or profile.cases <= self.total(db, sid)
+                or profile.calls - job.calls < profile.cases - self.total(db, sid)
+            ):
+                raise ValueError("Check curriculum limits")
+            db.execute(
+                j.update()
+                .where(j.c.study == sid)
+                .values(
+                    status="queued",
+                    profile=profile.model_dump(),
+                    deadline=None,
+                    due=time.time(),
+                    errors=0,
+                    message="",
+                )
+            )
 
     def control(self, sid, action):
         j = self.jobs

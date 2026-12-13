@@ -132,7 +132,12 @@ $("mission").onsubmit = act(async () => {
   selected = (
     await api("missions", {
       name: $("name").value,
-      mode: $("rounds").value === "-1" ? "population" : $("route").value,
+      mode:
+        $("rounds").value === "-2"
+          ? "curriculum"
+          : $("rounds").value === "-1"
+            ? "population"
+            : $("route").value,
       training: $("training").value === "train",
       delay: Number($("delay").value),
       rounds: Math.max(0, Number($("rounds").value)),
@@ -143,13 +148,15 @@ $("mission").onsubmit = act(async () => {
   const evolving = Number($("rounds").value);
   $("mission").reset();
   await navigate(
-    evolving === -1
-      ? "Agents"
-      : evolving
-        ? "Evolution"
-        : training
-          ? "Routing"
-          : "Overview",
+    evolving === -2
+      ? "Curriculum"
+      : evolving === -1
+        ? "Agents"
+        : evolving
+          ? "Evolution"
+          : training
+            ? "Routing"
+            : "Overview",
   );
 });
 $("settings").onclick = act(setup);
@@ -176,7 +183,9 @@ $("all").onclick = act(() => navigate("Experiments"));
 $("picker").onchange = act(() => {
   selected = $("picker").value;
   return navigate(
-    ["Routing", "Memory", "Agents"].includes(page) ? page : "Overview",
+    ["Routing", "Memory", "Agents", "Curriculum"].includes(page)
+      ? page
+      : "Overview",
   );
 });
 function table(cols, rows) {
@@ -249,11 +258,12 @@ function details(job, rows, evolution) {
     Missions: "Mission queue",
     Evolution: "Strategy lineage",
     Agents: "Agent population",
+    Curriculum: "Learning progress",
     Memory: "Shared practice memory",
     Routing: "Inference routing",
   };
   $("listTitle").textContent = title[page];
-  if (page === "Routing" || page === "Agents") return;
+  if (page === "Routing" || page === "Agents" || page === "Curriculum") return;
   if (page === "Evolution") {
     renderEvolution(job, evolution);
     return;
@@ -288,7 +298,17 @@ function details(job, rows, evolution) {
     );
   }
 }
-$("list").onclick = act((e) => {
+$("list").onclick = act(async (e) => {
+  if (e.target.dataset.courseExtend === selected && selected) {
+    if (
+      confirm(
+        "Continue with the saved settings and restart the time limit? Previous calls still count.",
+      )
+    ) {
+      await api("curriculum/" + selected + "/extend", {});
+      return refresh();
+    }
+  }
   if (e.target.dataset.layer) {
     layer = e.target.dataset.layer;
     return refresh();
@@ -384,6 +404,15 @@ async function refresh() {
   $("picker").value = selected;
   renderStatus(job);
   details(job, rows, evolution);
+  if (page === "Curriculum") {
+    const course = job?.curriculum ? await api("curriculum/" + selected) : null;
+    if (ticket === revision) renderCourse(job, course);
+  }
+  if (page === "Memory" && job?.curriculum) {
+    $("list").innerHTML =
+      "<p>The Curriculum tab shows this study’s strategy history. Formula examples stay separate.</p>";
+    return;
+  }
   if (page === "Agents") {
     const team = job?.population ? await api("population/" + selected) : null;
     if (ticket === revision) renderAgents(team);
@@ -451,17 +480,19 @@ function limits() {
   const low = rounds > 0 && state.settings.calls < required;
   $("mission").querySelector(".primary").disabled = Boolean(low);
   $("requirements").textContent =
-    rounds === -1
-      ? "Five solver strategies share one local model. One call per attempt. Allow at least eight cases to try both leads in every family."
-      : rounds
-        ? "12 practice cases per round replace the practice case setting. " +
-          required +
-          " calls required in Settings, plus optional retry allowance. " +
-          (low ? "Increase your call limit first. " : "") +
-          (!state.settings.url
-            ? "Simulation injects controlled errors."
-            : "Check the time limit for long runs.")
-        : "";
+    rounds === -2
+      ? "Choose 12 cases for one cycle of numbers, words and lists. Every fourth visit to a subject tests it without a hint."
+      : rounds === -1
+        ? "Five solver strategies share one local model. One call per attempt. Allow at least eight cases to try both leads in every family."
+        : rounds
+          ? "12 practice cases per round replace the practice case setting. " +
+            required +
+            " calls required in Settings, plus optional retry allowance. " +
+            (low ? "Increase your call limit first. " : "") +
+            (!state.settings.url
+              ? "Simulation injects controlled errors."
+              : "Check the time limit for long runs.")
+          : "";
 }
 $("rounds").onchange = limits;
 let current, restoreId;
@@ -1055,5 +1086,85 @@ function renderAgents(team) {
   if (list.dataset.team !== html || !list.querySelector("h3[data-agents]")) {
     list.innerHTML = html;
     list.dataset.team = html;
+  }
+}
+
+function renderCourse(job, data) {
+  const list = $("list");
+  if (!data) {
+    list.innerHTML =
+      "<p>Choose a course or select New mission → Run type → Adaptive curriculum.</p>";
+    return;
+  }
+  const tally = ([wins, n]) => (n ? wins + " / " + n : "—");
+  const next = data.next;
+  const end = ["completed", "exhausted"].includes(job.status);
+  const more = end && data.events.length < 320 && job.calls < 500;
+  const html =
+    '<div class="row"><strong>' +
+    (end && !more
+      ? "Course limit reached"
+      : end
+        ? "Next if extended"
+        : job.status === "cancelled"
+          ? "Stopped"
+          : "Next lesson") +
+    (job.status === "cancelled" || (end && !more)
+      ? ""
+      : " · " +
+        esc(next.domain) +
+        " · Level " +
+        next.level +
+        " · " +
+        (next.check ? "Unaided check" : "Practice")) +
+    "</strong>" +
+    (more
+      ? '<button class="action" data-course-extend="' +
+        job.study +
+        '">Extend course</button>'
+      : "") +
+    "</div>" +
+    (more
+      ? "<p>In Settings, increase total cases and allow enough total calls. Keep the same model and URL. Then extend this course.</p>"
+      : "") +
+    "<p>Each level adds one operation. Scores show passes / attempts. Reuse counts practice with a hint from another subject.</p>" +
+    table(
+      ["Subject", "Last level", "Practice", "Unaided checks", "Reuse"],
+      data.summary.map((r) => [
+        esc(r.domain),
+        r.practice[1] ? r.level : "—",
+        tally(r.practice),
+        tally(r.checks),
+        tally(r.reuse),
+      ]),
+    ) +
+    "<h3>Checks by level</h3><p>Compare the same subject at the same level. A dash means no checks yet. Invalid replies include incomplete or malformed answers across all attempts.</p>" +
+    table(
+      ["Subject", "Level 1", "Level 2", "Level 3", "Invalid replies"],
+      data.summary.map((r) => [
+        esc(r.domain),
+        ...r.levels.map(tally),
+        r.invalid,
+      ]),
+    ) +
+    "<h3 data-course>Lesson history</h3><p>After three practice attempts, a check removes the hint. Pass it and at least two practices to move up. A missed check drops one level.</p>" +
+    table(
+      ["Case", "Subject", "Level", "Method", "Borrowed from", "Matches"],
+      data.events
+        .map((e, i) => [
+          i + 1,
+          esc(e.domain),
+          e.level,
+          e.check ? "Unaided check" : esc(e.strategy),
+          e.source
+            ? esc(data.events[e.source - 1].domain) + " #" + e.source
+            : "—",
+          e.invalid ? "Invalid" : e.hits + "/12",
+        ])
+        .reverse(),
+    );
+  if (list.dataset.course !== html || !list.querySelector("[data-course]")) {
+    list.innerHTML = html;
+    list.dataset.course = html;
   }
 }

@@ -5,7 +5,7 @@ import time
 
 import sqlalchemy as sa
 
-from . import envelope, knowledge, neural, policy, verify
+from . import curriculum, envelope, knowledge, neural, policy, verify
 from .formula import Case, canonical
 from .jobs import Profile
 
@@ -52,6 +52,7 @@ def snapshot(lab, name):
         memories = []
         registry = set()
         model = job.profile["model"] if job else None
+        course = bool(job and job.curriculum)
         delegations = []
         for row in db.execute(
             sa.select(p).where(p.c.study == sid).order_by(p.c.sequence)
@@ -60,7 +61,7 @@ def snapshot(lab, name):
             model = model or row.model_id
             if (
                 not attempt
-                or row.split != "practice"
+                or row.split != ("curriculum" if course else "practice")
                 or row.model_id != model
                 or row.fingerprint != row.case_data["function_hash"]
             ):
@@ -87,7 +88,11 @@ def snapshot(lab, name):
                 {
                     "id": attempt.id,
                     "problem": row.id,
-                    "response": typed(attempt.response, row.case_data),
+                    "response": canonical(
+                        curriculum.score(row.case_data, attempt.response)[0] or {}
+                    )
+                    if course
+                    else typed(attempt.response, row.case_data),
                     "hits": attempt.hits,
                     "usage": attempt.usage,
                 }
@@ -142,6 +147,8 @@ def snapshot(lab, name):
             .select_from(p.join(a).join(e))
             .where(p.c.study == sid, e.c.archived.is_(True))
         ).all()
+        if course:
+            data["study"]["curriculum"] = 1
         if delegations:
             data["study"]["population"] = {"version": 1, "decisions": delegations}
         data["study"]["memory"] = knowledge.checkpoint(data, archived)
@@ -220,7 +227,7 @@ def install(lab, data, origin, dry_run):
                     else None,
                     family=case["family"],
                     model_id=s["model"],
-                    split="practice",
+                    split="curriculum" if "curriculum" in s else "practice",
                     fingerprint=case["function_hash"],
                 )
             )
@@ -238,6 +245,7 @@ def install(lab, data, origin, dry_run):
                 lab.jobs.insert().values(
                     study=sid,
                     population="population" in s,
+                    curriculum="curriculum" in s,
                     profile=profile,
                     status="paused",
                     calls=0,

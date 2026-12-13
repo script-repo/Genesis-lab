@@ -13,6 +13,7 @@ import sqlalchemy as sa
 import typer
 from pydantic import BaseModel, Field
 
+from . import curriculum
 from .formula import FIELDS, WEIGHTS, canonical, evaluate
 from .memory import Memory, migrate
 
@@ -28,6 +29,8 @@ class Local(BaseModel):
 
 
 def offline(text):
+    if text.startswith(curriculum.PREFIX):
+        return curriculum.offline(text)
     data = json.loads(text.split("remainder. ", 1)[1])["target"]
     f = data["family"]
     fields = FIELDS[f]
@@ -135,7 +138,7 @@ def doctor(ctx: typer.Context, offline_only: bool = False):
 @guarded
 def init(ctx: typer.Context):
     migrate(ctx.obj[0])
-    emit({"schema": "007"})
+    emit({"schema": "008"})
 
 
 @app.command()

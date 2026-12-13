@@ -1,4 +1,6 @@
-# Genesis Lab 0.9.0 • workstation guide
+# Genesis Lab 0.10.0 • workstation guide
+
+Start with the [six-month user guide](USER_GUIDE.md). The steps below also cover formula missions.
 
 ## Install
 
@@ -16,7 +18,7 @@ Open **http://127.0.0.1:8080** on the workstation. Web and worker use Linux host
 4. For live inference start Magnitude, or choose llama-swap / custom in **Settings**. Enter a numeric loopback HTTP URL with port ending in /v1. Magnitude defaults to http://127.0.0.1:10100/inference/v1. Discover models, select the exact ID and save. The backend must support unauthenticated GET /models and POST /chat/completions under this base. Confirm your proxy forwards locally.
 5. Start a new mission. Inspect the first results. Extra prose, Markdown and truncated JSON can score zero. Consider increasing the 256-token default if responses are cut short.
 
-Each mission snapshots settings. The scheduler runs one call at a time across missions, earliest due first. It reserves each call before inference. A restart can retry pending work using another slot. Only one result commits per case. Three consecutive service failures block a mission. Fix the endpoint then resume. Start delay and interval are minimum waits. Wall time begins at first dispatch and includes pauses and downtime. Pause or stop prevents further dispatches. In-flight calls may finish. Stop is terminal. Resume preserves the deadline. Missions end at the case, call or time limit. No automatic renewal.
+Each mission snapshots settings. An explicit curriculum extension uses the newly saved limits and starts a new time window. The scheduler runs one call at a time across missions, earliest due first. It reserves each call before inference. A restart can retry pending work using another slot. Only one result commits per case. Three consecutive service failures block a mission. Fix the endpoint then resume. Start delay and interval are minimum waits. Wall time begins at first dispatch and includes pauses and downtime. Pause or stop prevents further dispatches. In-flight calls may finish. Stop is terminal. Resume preserves the deadline. Missions end at the case, call or time limit. No automatic renewal.
 
 ## Operations
 
@@ -44,4 +46,4 @@ Run `./lab.sh restore backups/NAME.dump` using the actual filename. Restore vali
 
 ## Scope
 
-This release schedules formula-v1 practice and [evolution tournaments](EVOLUTION.md). Names label missions. See [adaptive local and opt-in hybrid practice](ROUTING.md). See [neural routing and portable studies](PHASE6.md) for training and transfer. Free-form goals remain a roadmap item. See [delivery plan](DELIVERY.md).
+This release schedules [adaptive courses](PHASE10.md), [agent populations](PHASE9.md), formula-v1 practice and [evolution tournaments](EVOLUTION.md). Names label missions. See [adaptive local and opt-in hybrid practice](ROUTING.md). See [neural routing and portable studies](PHASE6.md) for training and transfer. Free-form goals remain a roadmap item. See [delivery plan](DELIVERY.md).

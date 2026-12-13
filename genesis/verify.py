@@ -5,8 +5,8 @@ from fractions import Fraction
 from types import SimpleNamespace
 from uuid import UUID
 
+from . import curriculum, knowledge, neural, population
 from . import evolution as ev
-from . import knowledge, neural, population
 from .envelope import encode, require, sha
 from .formula import DOMAIN, FIELDS, Case, canonical, digest, evaluate, parse, prompt
 
@@ -42,7 +42,9 @@ def check_case(raw, seen):
 
 def score(case, raw, hits, usage):
     integer(hits, 0, 12)
-    params, actual = case.score(raw)
+    params, actual = (
+        curriculum.score(case, raw) if isinstance(case, dict) else case.score(raw)
+    )
     require(actual == hits and raw == canonical(params or {}))
     require(
         type(usage) == dict
@@ -56,6 +58,17 @@ def score(case, raw, hits, usage):
 def replay(data):
     s = data["study"]
     pop = data["policies"]
+    if "curriculum" in s:
+        return {
+            "attempts": len(data["attempts"]),
+            "passes": sum(a["hits"] == 12 for a in data["attempts"]),
+            "active": None,
+            "template": digest(
+                [curriculum.render(p["request"]) for p in data["problems"]]
+            ),
+            "selection": digest([p["request"]["lesson"] for p in data["problems"]]),
+            "history": digest([a["hits"] for a in data["attempts"]]),
+        }
     return {
         "attempts": len(data["attempts"]),
         "passes": sum(a["hits"] == 12 for a in data["attempts"]),
@@ -271,6 +284,7 @@ def validate(data):
     fields(
         s,
         "id name model status evolution registry"
+        + (" curriculum" if "curriculum" in s else "")
         + (" population" if "population" in s else "")
         + (" memory" if "memory" in s else ""),
     )
@@ -288,6 +302,17 @@ def validate(data):
         and (s["status"] != "cli" or not (s["evolution"] or data["learners"]))
     )
     team = "population" in s
+    course = "curriculum" in s
+    if course:
+        integer(s["curriculum"], 1, 1)
+        require(
+            not team
+            and not data["learners"]
+            and not data["memories"]
+            and s["status"] != "cli"
+            and not s["evolution"]
+            and len(data["problems"]) <= 320
+        )
     if team:
         block = s["population"]
         fields(block, "version decisions")
@@ -318,6 +343,25 @@ def validate(data):
         identifier(a["id"])
         integer(p["sequence"], i, i)
         require(i == p["sequence"] and p["id"] == a["problem"])
+        if course:
+            lesson = curriculum.plan(events)
+            token = p["case_data"]["function_hash"]
+            require(
+                type(token) == str
+                and token not in seen
+                and p["solver"] == "fixed"
+                and p["source_ids"] == []
+            )
+            seen.add(token)
+            generated = curriculum.draw(token, lesson["domain"], lesson["level"])
+            require(encode(generated) == encode(p["case_data"]))
+            require(
+                encode({"target": generated["target"], "lesson": lesson})
+                == encode(p["request"])
+            )
+            score(generated, a["response"], a["hits"], a["usage"])
+            events.append({**lesson, "hits": a["hits"]})
+            continue
         case = check_case(p["case_data"], seen)
         refs = p["source_ids"]
         require(len(refs) <= 2 and len(set(refs)) == len(refs))

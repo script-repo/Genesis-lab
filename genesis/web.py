@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import knowledge, neural, policy, population, providers
+from . import curriculum, knowledge, neural, policy, population, providers
 from .jobs import Endpoint, Lab, Profile, engine
 from .memory import migrate
 
@@ -71,7 +71,7 @@ def health():
     return {
         "database": "online",
         "worker": "online" if time.time() - beat < 140 else "stale",
-        "version": "0.9.0",
+        "version": "0.10.0",
     }
 
 
@@ -97,7 +97,7 @@ def save(profile: Profile):
 
 class Mission(BaseModel):
     training: bool = Field(default=False, strict=True)
-    mode: Literal["fixed", "adaptive", "hybrid", "population"] = "fixed"
+    mode: Literal["fixed", "adaptive", "hybrid", "population", "curriculum"] = "fixed"
     name: str = Field(
         min_length=1, max_length=60, pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._-]*$"
     )
@@ -119,6 +119,10 @@ def create(m: Mission):
         if m.training:
             raise HTTPException(
                 409, "Use adaptive local practice with 48+ cases and valid settings."
+            ) from None
+        if m.mode == "curriculum":
+            raise HTTPException(
+                409, "Curriculum needs saved settings and zero tournament rounds."
             ) from None
         if m.mode == "population":
             raise HTTPException(
@@ -189,7 +193,7 @@ def details(sid: str):
                 .outerjoin(r)
                 .outerjoin(lab.ledger, lab.ledger.c.problem == p.c.id)
             )
-            .where(p.c.study == sid, p.c.split == "practice")
+            .where(p.c.study == sid, p.c.split.in_(["practice", "curriculum"]))
             .order_by(p.c.sequence)
         )
         return [dict(row) for row in db.execute(stmt).mappings()]
@@ -280,6 +284,29 @@ def rollback_learning(sid: str):
         return {"ok": True}
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from None
+
+
+@app.get("/api/curriculum/{sid}")
+def curriculum_view(sid: str):
+    lab = app.state.lab
+    with lab.engine.connect() as db:
+        if not db.scalar(
+            sa.select(lab.jobs.c.curriculum).where(lab.jobs.c.study == sid)
+        ):
+            raise HTTPException(404, "Unknown curriculum")
+        return curriculum.report(curriculum.history(lab, db, sid))
+
+
+@app.post("/api/curriculum/{sid}/extend")
+def extend_course(sid: str):
+    try:
+        app.state.lab.extend_course(sid)
+    except ValueError:
+        raise HTTPException(
+            409,
+            "Save a higher total case target and enough total calls with the same model and URL. Finish the current run first.",
+        ) from None
+    return {"ok": True}
 
 
 @app.get("/api/population/{sid}")

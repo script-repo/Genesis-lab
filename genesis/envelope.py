@@ -60,7 +60,7 @@ def manifest(files, study, replay):
     meta = metadata(files)
     return {
         "format": "genesis/1",
-        "generator": "formula-v1",
+        "generator": "curriculum-v1" if "curriculum" in study else "formula-v1",
         "scorer": "exact-12-v1",
         "study": study["id"],
         "model": sha(encode(study["model"])),

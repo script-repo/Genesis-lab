@@ -72,6 +72,20 @@
               <path d="M8 3H16M10 3V10L4 20H20L14 10V3M8 14H16" /></svg></span
           >Experiments
         </button>
+        <button data-page="Curriculum">
+          <span
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              aria-hidden="true"
+            >
+              <path
+                d="M2 8L12 3L22 8L12 13ZM6 11V17Q12 22 18 17V11M22 8V17"
+              /></svg></span
+          >Curriculum
+        </button>
         <button data-page="Agents">
           <span
             ><svg
@@ -145,7 +159,7 @@
         </button>
       </nav>
       <div class="foot">
-        <strong id="health">Connecting…</strong><br />Local workspace · v0.9
+        <strong id="health">Connecting…</strong><br />Local workspace · v0.10
       </div>
     </aside>
     <main>
@@ -165,7 +179,7 @@
           <div class="grid">
             <article class="panel">
               <div class="row">
-                <h2>Practice accuracy</h2>
+                <h2>Case accuracy</h2>
                 <small>Cumulative</small>
               </div>
               <div id="chart"></div>
@@ -256,8 +270,9 @@
           /></label>
         </div>
         <p>
-          Applies to new missions. Offline mode uses a deterministic solver.
-          Live mode sends synthetic measurements to your selected local server.
+          Applies to new missions and course extensions. Offline mode uses a
+          deterministic solver. Live mode sends synthetic measurements to your
+          selected local server.
         </p>
         <div class="row">
           <button class="action" type="button" data-close>Cancel</button
@@ -267,11 +282,11 @@
     </dialog>
     <dialog id="launch">
       <form id="mission">
-        <small>FORMULA V1 &nbsp; / &nbsp; EXPLORER + SOLVER</small>
+        <small>GENESIS LAB &nbsp; / &nbsp; EXPLORER + SOLVER</small>
         <h2>New mission</h2>
         <p>
-          Infer formulas from measurements and test each prediction on 12 unseen
-          points. Only verified solutions enter shared memory.
+          Infer rules from examples and test each prediction on 12 unseen
+          inputs. Curriculum tracks progress separately from formula memory.
         </p>
         <label
           >Mission name<input
@@ -292,6 +307,7 @@
         <label
           >Run type<select id="rounds">
             <option value="0">Practice only</option>
+            <option value="-2">Adaptive curriculum · local</option>
             <option value="-1">Agent population · local practice</option>
             <option value="1">Evolution · 1 round</option>
             <option value="2">Evolution · 2 rounds</option>
