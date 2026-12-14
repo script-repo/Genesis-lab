@@ -4,37 +4,50 @@
 
 [Copy the two setup prompts](DIRECTOR_PROMPTS.md) · [Local status exporter](../deploy/director/status.py) · [Lab guide](USER_GUIDE.md) · [Workshop](PHASE11.md)
 
-## Architecture and trust
+## Local Director on the HP Z
+
+Run the Director's tool on the same Ubuntu host as Genesis. Keep the lab on loopback. No Drive connector, file relay, tunnel, new network listener, external inference key or Docker socket access is needed. The agent can receive directions from your phone through its own private chat.
 
 ```mermaid
 flowchart LR
-    Owner[Owner on phone or desktop] <-->|Private chat| Director[Personal Grok Bot]
-    Director -->|Read only| Snapshot[Private status copy]
-    Publisher[Optional outbound sync] --> Snapshot
-    Exporter[Local status exporter] --> Publisher
-    Exporter -->|GET only| API[Genesis loopback API]
-    Owner -->|Review and apply decisions| UI[Local dashboard]
-    UI --> API
-    API --> Worker[Genesis worker]
-    Worker --> Solver[Configured lab models]
+    Owner[Owner on phone or desktop] <-->|Private conversation| Director[Genesis Director]
+    subgraph HPZ[HP Z workstation]
+      Tool[Local read-only Director tool] -->|GET only| API[Genesis on loopback]
+      UI[Mission Control] --> API
+      API --> Worker[Genesis worker]
+      Worker --> Solver[Magnitude or llama-swap]
+    end
+    Director <-->|Approved workstation command and summary| Tool
+    Owner -->|Apply decisions| UI
 ```
 
-Grok Bot's desktop client supports Linux. Bots normally work on a separate cloud computer. Its localhost and command-based MCP connectors run there. Installing the desktop client alone does not connect that computer to Ubuntu. Local execution support can vary by platform. This design needs no desktop command access, public port, inbound tunnel, Grok API key in Genesis, or local GPU allocation for the Director.
+**Check the execution location.** This guide assumes a Grokbot agent runtime with local command access on the HP Z. The official Grok Bot Linux desktop client normally connects to a separate cloud computer. The [local execution documentation](https://docs.grok.com/grok-bot/approvals-security-and-privacy) describes Mac and Windows access. Verify what your Ubuntu client actually supports. A command connector running on the Bot's cloud computer cannot reach Genesis through localhost. If no verified workstation tool exists, leave the integration disconnected and run the helper yourself. Do not enable unrestricted execution or expose Genesis to work around this.
 
-- **Conversation.** Use one personal Bot. Its lasting instructions cover preferences, objectives and decisions. Do not treat a separate Bot as a security boundary. Bots on an account share their cloud computer and connected apps.
-- **Reporting.** Read only the approved snapshot. Report its UTC timestamp, scope, offline/live configuration, worker state and exact counts. Direct percentages require a denominator. A stale heartbeat can follow a worker outage and does not prove the machine is down.
-- **Direction.** Keep a dated decision log in the private conversation. Record the objective, constraints, chosen study, success measure, next review and owner decision. Mark requests proposed, accepted, applied or verified. Only an owner report or fresh evidence establishes execution. A status change alone cannot establish who caused it.
-- **Separation.** Grok never solves cases, proposes answers, acts as a judge, enters the routing pool, trains agents, grades results, writes skills or consumes lab inference quotas. Use separate account usage for Director conversations and routines. No remote writes ship in this integration.
-- **Failure policy.** If a snapshot is missing, unavailable, more than 35 minutes old, dated in the future or malformed, say that live status is unknown. Show the last observation time where possible. Never infer overnight progress from a single cumulative total. Keep experiments running independently.
+**Data boundary.** The helper contacts only the local Genesis API. A hosted Grok service can still receive the returned summary and conversation. Local tools do not guarantee local model inference. If data must stay entirely on the workstation, keep the helper output local and verify the entire agent runtime and model path before connecting. Grok stays outside every lab inference, judging, routing, skill creation and training path.
 
-## 1 · Install the optional reporter on the HP Z
+- **Reporting.** Return UTC observation time, study IDs, offline/live configuration, exact scores, worker state and resource pressure. Flag omitted studies. Never infer progress from a single total. Missing GPU telemetry means unknown.
+- **Direction.** Track objectives, constraints, success measures, owner decisions and review dates in the private conversation. Distinguish a proposal, an accepted plan and a verified result. A status change alone cannot establish who caused it.
+- **Authority.** Give the runtime only the approved tool where possible. Desktop command approval is broader than the tool. Review each invocation and keep general shell access disabled. The helper limits its own requests. It cannot constrain an agent with independent OS access. Local resource access does not authorize mission changes.
+- **Failure policy.** If status is unavailable, malformed, future-dated or older than 35 minutes, report current status unknown. Preserve the last known time. A stale worker heartbeat does not prove the machine is down.
 
-Use a trusted checkout containing these files. If already installed, update from the original project directory using `git pull --ff-only`. No database migration or change to the v0.11 lab containers is needed for the reporter. For an older installation follow the [upgrade guide](PLATFORM.md) first.
+## 1 · Install and test the local tool
 
-Run these commands in the repository root as your normal Ubuntu user. Python 3.11 or later and a running systemd user session are required for the timer. The script alone works without systemd.
+Use your trusted Genesis Lab checkout containing these files. Update with `git pull --ff-only` if needed. The helper requires Python 3.11+ and the local Genesis v0.11 API. It needs no package install, database change or container rebuild. Run as your normal Ubuntu user from the repository root.
 
 ```sh
 install -Dm700 deploy/director/status.py "$HOME/.local/lib/genesis-director/status.py"
+/usr/bin/python3 -I "$HOME/.local/lib/genesis-director/status.py" --live
+```
+
+Compare the timestamp, worker state and a study ID against Mission Control. Check `curl -fsS http://127.0.0.1:8080/health` locally if unavailable. For a verified local runtime, register one fixed command named `genesis_status` with no user-supplied arguments. Use the absolute path for your account if the launcher does not expand shell variables. The executable is `/usr/bin/python3` and the arguments are `-I`, the absolute path to `status.py` and `--live`. Never register an arbitrary shell command tool. The helper is a one-shot JSON CLI, not an MCP server.
+
+Live mode writes JSON to stdout only. It includes the fields below plus CPU and RAM usage, total RAM, free space on the application's filesystem and optional first-GPU memory, utilization and temperature from `/api/resources`. Values reflect the lab's container view. Missing resource data does not invalidate mission status.
+
+### Optional local cache
+
+The timer is unnecessary for on-demand reads. If you previously enabled cloud publication, stop the old timer and service and remove the upload drop-in **before** starting any timer again. Verify `systemctl --user cat genesis-director.service` has no upload hook. Revoke any old cloud sharing separately. To keep a local mission-only snapshot every 15 minutes while your user manager runs, install these units.
+
+```sh
 install -Dm600 deploy/director/genesis-director.service "$HOME/.config/systemd/user/genesis-director.service"
 install -Dm600 deploy/director/genesis-director.timer "$HOME/.config/systemd/user/genesis-director.timer"
 /usr/bin/python3 -I "$HOME/.local/lib/genesis-director/status.py"
@@ -52,7 +65,7 @@ systemctl --user list-timers genesis-director.timer
 
 The timer refreshes about every 15 minutes while your user manager runs. Closing the app is fine. A sleeping workstation, a logged-out user session without lingering or a stopped lab can interrupt updates. Check `journalctl --user -u genesis-director.service -n 20`. A successful file write can still contain `available=false`.
 
-### Exactly what leaves the lab
+### Local snapshot fields
 
 By default **nothing is uploaded**. The local exporter uses fixed GET requests to `/health`, `/api/state` and Workshop `/api/curriculum/{study_id}`. It ignores proxy settings and redirects. It projects only the following fields into a private file with mode 0600.
 
@@ -69,34 +82,16 @@ Study IDs, activity times and results are sensitive. Approve their destination f
 
 ## 2 · Create the personal Director
 
-1. Download [Grok Bot](https://x.ai/bot) from its official site. Choose the Linux .deb matching `dpkg --print-architecture`. On the HP Z this is normally amd64. Verify the package source, open the downloaded package in Ubuntu's installer, then sign in yourself with an eligible account.
+1. If your local Grokbot runtime is already installed, use it and skip to step 3. Otherwise download [Grok Bot](https://x.ai/bot) from its official site. Choose the Linux .deb matching `dpkg --print-architecture`. On the HP Z this is normally amd64. Verify the package source, open the downloaded package in Ubuntu's installer, then sign in yourself with an eligible account.
 2. Choose **+ → New Bot**, name it **Genesis Director** and choose an amber icon. Send the first message in [Director prompts](DIRECTOR_PROMPTS.md). If working from an existing Bot, use the creation instruction there first.
-3. Leave local execution disabled. Start with a manual status test. Review the JSON, then send only its contents in the private Director conversation if you approve sharing it with Grok. Ask for a dated briefing and compare it with the dashboard.
-4. Sign into the Grok Bot mobile app on iOS or Android with the same account. Enable notifications and open the same private conversation. Ask for a change of direction. Verify the Bot drafts an action and the dashboard stays unchanged.
+3. If you already run Grokbot locally, use that runtime and skip installing a second client. Bind only the verified local tool described above. With the official desktop client, use **Ask every time** where supported. Check the exact command and selected workstation. Avoid account-wide **Always allow**.
+4. Request a fresh status. Compare the timestamp, worker health, resource readings and one study ID with the local result. If this fails, record the integration as disconnected. A response from the cloud computer does not establish local access.
 
-## 3 · Optional automatic remote updates
+## 3 · Remote interaction
 
-One practical route uses **a dedicated Google Drive account** containing only the Director feed. A separate account matters because the connector might have access beyond a single folder. Use the manual path if you cannot limit the account appropriately. Cloud access is optional and carries the account's privacy and retention terms.
+Sign in to your private Bot conversation on your phone. For the official client use the same Grok Bot account. Request a fresh observation and compare its timestamp and counters against the workstation. If approval is required on the desktop, unattended remote reads may not work. Confirm this before relying on a scheduled briefing. Keep the workstation awake and test once while away from the desktop.
 
-1. Create a private folder named `GenesisDirector`. On Ubuntu install rclone from a trusted source if needed. Run `rclone config` interactively and configure a Google Drive remote named `director` for the dedicated account. Keep credentials local. Never send configuration files or authorization codes in chat.
-2. In Grok Bot, connect the Google Drive app to that dedicated account. Prefer read-only permissions where possible. The Director's instructions forbid changes. The lab never reads this cloud copy. Bot instructions alone cannot enforce the connector's permissions.
-3. After explicitly choosing to share the listed fields, run the following once. It overwrites only the named destination file. Never sync the project folder.
-
-```sh
-/usr/bin/rclone copyto "$HOME/.local/state/genesis-director/status.json" director:GenesisDirector/status.json
-```
-
-4. Ask the Director to read that exact file through the connector and return its `observed_utc`. Compare with the workstation copy. If the connector cannot read JSON content, keep manual sharing until a suitable connector is available. If the test passes and you want ongoing uploads, run `systemctl --user edit genesis-director.service` and save this drop-in. Check `command -v rclone` first and use the actual absolute path.
-
-```ini
-[Service]
-ExecStartPost=/usr/bin/rclone copyto %h/.local/state/genesis-director/status.json director:GenesisDirector/status.json
-```
-
-5. Run `systemctl --user daemon-reload` and `systemctl --user start genesis-director.service`. Check the timestamp again from your phone after one timer interval. Cloud files can be cached. A newer file replaces the older snapshot. Historical comparisons need a prior recorded briefing.
-6. Request the routine in the prompt file. Confirm **When to run** and the time zone. Trigger a manual test because the first scheduled run waits for its configured time. The 15-minute publication interval does not guarantee an alert every 15 minutes. More frequent Bot checks consume separate Grok usage.
-
-**To disconnect**, disable the timer with `systemctl --user disable --now genesis-director.timer`, stop any active publisher with `systemctl --user stop genesis-director.service`, remove the upload line using the same systemd editor, disable the Bot routine, disconnect the app and revoke the dedicated credentials. Delete the cloud copy separately if desired. The lab continues.
+After a successful test, use the routine in [Director prompts](DIRECTOR_PROMPTS.md). Confirm **When to run** and the time zone. If host access is missing, the Bot should say so. The optional local timer alone does not message the phone. To disconnect, disable Bot routines, revoke local tool access and stop any optional timer with `systemctl --user disable --now genesis-director.timer`. Genesis continues independently.
 
 ## Strategy for remote interaction
 

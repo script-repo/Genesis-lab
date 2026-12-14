@@ -58,3 +58,35 @@ class DirectorTests(unittest.TestCase):
             self.assertFalse(json.loads(file.read_text())["available"])
             self.assertNotIn("PRIVATE", file.read_text())
             self.assertEqual(file.stat().st_mode & 0o777, 0o600)
+
+    def test_live_metrics_are_allowlisted(self):
+        resources = {
+            "cpu": 12,
+            "ram": 36.1,
+            "gb": 96,
+            "free": 110,
+            "gpu": [100, 8192, 23, 65],
+            "private": "SECRET",
+        }
+        with (
+            patch.object(director, "snapshot", side_effect=lambda: {"available": True}),
+            patch.object(director, "fetch", return_value=resources) as get,
+        ):
+            data = director.live()
+            get.assert_called_once_with("/api/resources")
+            self.assertEqual(data["resources"]["gpu"]["total_mib"], 8192)
+            self.assertNotIn("SECRET", json.dumps(data))
+            resources["gpu"] = None
+            self.assertIsNone(director.live()["resources"]["gpu"])
+            resources["cpu"] = "SECRET"
+            self.assertIsNone(director.live()["resources"])
+
+    def test_live_does_not_write_snapshot(self):
+        with (
+            patch.object(director.sys, "argv", ["status.py", "--live"]),
+            patch.object(director, "fetch", side_effect=OSError()),
+            patch.object(director.Path, "home", side_effect=AssertionError()),
+            patch("builtins.print") as output,
+        ):
+            director.main()
+            self.assertFalse(json.loads(output.call_args.args[0])["available"])

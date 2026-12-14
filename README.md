@@ -2,7 +2,7 @@
 
 **v0.11.0 · Workshop**
 
-[Genesis Director · Grok Bot setup and strategy](docs/GENESIS_DIRECTOR.md) · [Copy setup prompts](docs/DIRECTOR_PROMPTS.md)
+[Genesis Director · local Grokbot setup and strategy](docs/GENESIS_DIRECTOR.md) · [Copy setup prompts](docs/DIRECTOR_PROMPTS.md)
 
 [Phase 11 guide](docs/PHASE11.md) · [Offline comparison](examples/phase11/offline.json)
 

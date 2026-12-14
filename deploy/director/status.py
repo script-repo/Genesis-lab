@@ -110,9 +110,50 @@ def snapshot():
     return result
 
 
+def live():
+    data = snapshot()
+    if not data["available"]:
+        return data
+    try:
+        resources = fetch("/api/resources")
+        metrics = {}
+        for key in ("cpu", "ram", "gb", "free"):
+            value = resources[key]
+            if type(value) not in (int, float) or not 0 <= value <= (
+                100 if key in ("cpu", "ram") else 10**9
+            ):
+                raise ValueError("invalid reading")
+            metrics[
+                {
+                    "cpu": "cpu_percent",
+                    "ram": "ram_percent",
+                    "gb": "ram_gib",
+                    "free": "app_free_gib",
+                }[key]
+            ] = value
+        gpu = resources["gpu"]
+        if gpu is not None:
+            used, total, utilization, temperature = [count(v) for v in gpu]
+            metrics["gpu"] = {
+                "used_mib": used,
+                "total_mib": total,
+                "utilization_percent": utilization,
+                "temperature_c": temperature,
+            }
+        else:
+            metrics["gpu"] = None
+        data["resources"] = metrics
+    except (OSError, HTTPException, ValueError, KeyError, TypeError, RecursionError):
+        data["resources"] = None
+    return data
+
+
 def main():
+    if sys.argv[1:] == ["--live"]:
+        print(json.dumps(live(), allow_nan=False))
+        return
     if len(sys.argv) != 1:
-        raise SystemExit("This exporter takes no arguments")
+        raise SystemExit("Usage: status.py [--live]")
     folder = Path.home() / ".local/state/genesis-director"
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     data = snapshot()
