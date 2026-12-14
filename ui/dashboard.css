@@ -410,3 +410,12 @@ label[hidden] {
     padding: 8px 6px;
   }
 }
+.trial {
+  border-bottom: 1px solid var(--divider);
+  padding: 12px 0;
+}
+.trial summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 14px;
+}

@@ -8,6 +8,8 @@ Start with one question. Can the same local model solve harder tasks and still p
 
 ## Choose the right mission
 
+**New in version 0.11.0** · Try [Workshop](PHASE11.md) after your first local run to see whether your solver can fix its mistakes with tools. The six-month plan below still works for Adaptive curriculum.
+
 | What you want to find out | Choose in New mission |
 | --- | --- |
 | Can I solve longer tasks without hints? | **Adaptive curriculum**. Start here. |

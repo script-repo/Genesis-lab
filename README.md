@@ -1,6 +1,10 @@
 # Genesis Lab
 
-**v0.10.0 · Adaptive curriculum**
+**v0.11.0 · Workshop**
+
+[Phase 11 guide](docs/PHASE11.md) · [Offline comparison](examples/phase11/offline.json)
+
+Select **New mission → Workshop · local tool search** to compare direct answers, fixed corrections, adaptive search and saved skills. Start with **16 cases and 32 calls**. In **Curriculum**, expand a case to see what changed before private scoring.
 
 [Start here · Six-month user guide](docs/USER_GUIDE.md) · [Printable PDF](docs/Genesis-Lab-User-Guide.pdf) · [Phase 10 reference](docs/PHASE10.md)
 

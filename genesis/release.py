@@ -16,7 +16,7 @@ from pathlib import Path
 import psutil
 import sqlalchemy as sa
 
-from . import curriculum, envelope, transfer
+from . import curriculum, envelope, transfer, workshop
 from .curriculum import DOMAINS
 from .formula import FIELDS
 from .jobs import Profile
@@ -102,7 +102,11 @@ def summary(lab, name, monitor=None):
     data = {
         "format": "genesis-report/1",
         "generated": datetime.now(UTC).isoformat(),
-        "objective": "curriculum-v1" if job and job.curriculum else "formula-v1",
+        "objective": "workshop-v1"
+        if job and job.workshop
+        else "curriculum-v1"
+        if job and job.curriculum
+        else "formula-v1",
         "study": sid,
         "status": job.status if job else "cli",
         "environment": {
@@ -115,7 +119,13 @@ def summary(lab, name, monitor=None):
         },
         "source": "imported" if origin else "local",
         "telemetry": monitor.samples if monitor else None,
-        "family_order": list(DOMAINS if job and job.curriculum else FIELDS),
+        "family_order": list(
+            workshop.tools.OPS
+            if job and job.workshop
+            else DOMAINS
+            if job and job.curriculum
+            else FIELDS
+        ),
         "settings": {
             k: job.profile[k]
             for k in ("calls", "cases", "tokens", "interval", "minutes")
@@ -231,7 +241,18 @@ def summary(lab, name, monitor=None):
             "cost_ceiling_micro_usd": sum(r.cost for r in ledger),
         },
     )
-    if "curriculum" in study:
+    if study.get("curriculum") == 2:
+        rows = [
+            workshop.event(p["request"], a["hits"])
+            for p, a in zip(snapshot["problems"], snapshot["attempts"], strict=True)
+        ]
+        report = workshop.report(rows)
+        data["workshop"] = {
+            key: report[key] for key in ("checks", "all", "shift", "selected")
+        }
+        data["workshop"]["skills"] = len(report["library"])
+        data["local_responses"] = report["all"]["skills"]["calls"]
+    elif "curriculum" in study:
         lessons = [
             {
                 **p["request"]["lesson"],
@@ -281,7 +302,30 @@ def markdown(data):
             lines + ["", "Results withheld until a settled study passes replay.", ""]
         )
     audit = data["audit"]
-    if "curriculum" in data:
+    if "workshop" in data:
+        results = data["workshop"]
+        selected = results["selected"]
+        lines += [
+            "",
+            "Selected by visible evidence · "
+            + " · ".join(
+                f"{k} {v['passes']}/{v['total']}" for k, v in selected.items()
+            ),
+        ]
+        lines += [
+            "",
+            f"## Workshop · {results['skills']} skill records",
+            "",
+            "| Method | All passes | Check passes | Changed rule | Recoveries | Regressions | Candidates | Calls | Output tokens | Model ms |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        ]
+        for method, v in results["all"].items():
+            checks = results["checks"][method]
+            changed = results["shift"][method]
+            lines.append(
+                f"| {method} | {v['passes']}/{v['total']} | {checks['passes']}/{checks['total']} | {changed['passes']}/{changed['total']} | {v['rescued']} | {v['lost']} | {v['tested']} | {v['calls']} | {show(v.get('completion_tokens'))} | {show(v.get('ms'))} |"
+            )
+    elif "curriculum" in data:
         lines += [
             "",
             "## Unaided checks by level",
@@ -309,7 +353,11 @@ def markdown(data):
             lines.append("The tested policy is no longer active.")
     else:
         lines += ["", "No completed final audit."]
-    label = "All lessons" if "curriculum" in data else "Practice family"
+    label = (
+        "All lessons"
+        if "curriculum" in data or "workshop" in data
+        else "Practice family"
+    )
     lines += ["", f"| {label} | Passed | Cases |", "|---|---:|---:|"]
     for f, c in data["practice"].items():
         lines.append(f"| {f} | {c['passes']} | {c['attempts']} |")
@@ -338,6 +386,8 @@ def markdown(data):
             "",
             "Offline enumeration checks the workflow only."
             if "curriculum" in data
+            else "Offline heuristic checks workflow only."
+            if "workshop" in data
             else "Simulated errors and usage. This run provides no hardware performance or model improvement evidence.",
         ]
     return "\n".join(line.rstrip() for line in lines) + "\n"

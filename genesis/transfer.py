@@ -148,7 +148,7 @@ def snapshot(lab, name):
             .where(p.c.study == sid, e.c.archived.is_(True))
         ).all()
         if course:
-            data["study"]["curriculum"] = 1
+            data["study"]["curriculum"] = 2 if job.workshop else 1
         if delegations:
             data["study"]["population"] = {"version": 1, "decisions": delegations}
         data["study"]["memory"] = knowledge.checkpoint(data, archived)
@@ -246,6 +246,7 @@ def install(lab, data, origin, dry_run):
                     study=sid,
                     population="population" in s,
                     curriculum="curriculum" in s,
+                    workshop=s.get("curriculum") == 2,
                     profile=profile,
                     status="paused",
                     calls=0,

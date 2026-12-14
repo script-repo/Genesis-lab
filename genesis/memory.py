@@ -10,7 +10,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import insert, select
 
-from . import curriculum, knowledge, population
+from . import curriculum, knowledge, population, workshop
 from .formula import FIELDS, Case, digest, evaluate, generate
 
 
@@ -186,14 +186,18 @@ class Memory:
             ).first()
             if course:
                 jobs_row = db.execute(
-                    select(jobs.c.profile, jobs.c.status).where(jobs.c.study == sid)
+                    select(jobs.c.profile, jobs.c.status, jobs.c.workshop).where(
+                        jobs.c.study == sid
+                    )
                 ).one()
                 if (
                     jobs_row.profile["model"] != model_id
                     or jobs_row.status != "running"
                 ):
                     raise ValueError("Use the scheduled curriculum worker")
-                return curriculum.lesson(self, db, study, model_id, pending, uid)
+                return (workshop if jobs_row.workshop else curriculum).lesson(
+                    self, db, study, model_id, pending, uid
+                )
             if pending:
                 if (
                     pending.model_id != model_id
@@ -299,6 +303,11 @@ class Memory:
                 select(self.r.c.id).where(self.r.c.example.in_(row.source_ids))
             ):
                 raise ValueError("source revoked")
+            if "drafts" in row.request:
+                result = workshop.record(self, db, row, raw, usage or {})
+                if result is None:
+                    return None
+                raw, usage = result
             params, hits = (
                 curriculum.score(row.case_data, raw)
                 if row.split == "curriculum"

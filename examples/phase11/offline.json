@@ -1,0 +1,133 @@
+{
+  "fixture": "offline-v1",
+  "cases_per_seed": 32,
+  "seeds": 3,
+  "all": {
+    "direct": {
+      "calls": 96,
+      "ms": 98,
+      "passes": 9,
+      "tested": 96,
+      "total": 96,
+      "rescued": 0,
+      "lost": 0
+    },
+    "fixed": {
+      "calls": 96,
+      "ms": 98,
+      "passes": 17,
+      "tested": 551,
+      "total": 96,
+      "rescued": 8,
+      "lost": 0
+    },
+    "search": {
+      "calls": 149,
+      "ms": 109,
+      "passes": 46,
+      "tested": 10404,
+      "total": 96,
+      "rescued": 37,
+      "lost": 0
+    },
+    "skills": {
+      "calls": 149,
+      "ms": 109,
+      "passes": 64,
+      "tested": 7279,
+      "total": 96,
+      "rescued": 55,
+      "lost": 0
+    }
+  },
+  "checks": {
+    "direct": {
+      "calls": 24,
+      "ms": 33,
+      "passes": 3,
+      "tested": 24,
+      "total": 24,
+      "rescued": 0,
+      "lost": 0
+    },
+    "fixed": {
+      "calls": 24,
+      "ms": 33,
+      "passes": 3,
+      "tested": 140,
+      "total": 24,
+      "rescued": 0,
+      "lost": 0
+    },
+    "search": {
+      "calls": 37,
+      "ms": 36,
+      "passes": 13,
+      "tested": 2644,
+      "total": 24,
+      "rescued": 10,
+      "lost": 0
+    },
+    "skills": {
+      "calls": 37,
+      "ms": 36,
+      "passes": 13,
+      "tested": 2496,
+      "total": 24,
+      "rescued": 10,
+      "lost": 0
+    }
+  },
+  "shift": {
+    "direct": {
+      "calls": 12,
+      "ms": 13,
+      "passes": 0,
+      "tested": 12,
+      "total": 12,
+      "rescued": 0,
+      "lost": 0
+    },
+    "fixed": {
+      "calls": 12,
+      "ms": 13,
+      "passes": 0,
+      "tested": 77,
+      "total": 12,
+      "rescued": 0,
+      "lost": 0
+    },
+    "search": {
+      "calls": 17,
+      "ms": 16,
+      "passes": 7,
+      "tested": 1405,
+      "total": 12,
+      "rescued": 7,
+      "lost": 0
+    },
+    "skills": {
+      "calls": 17,
+      "ms": 16,
+      "passes": 6,
+      "tested": 1451,
+      "total": 12,
+      "rescued": 6,
+      "lost": 0
+    }
+  },
+  "selected": {
+    "all": {
+      "passes": 66,
+      "total": 96
+    },
+    "checks": {
+      "passes": 14,
+      "total": 24
+    },
+    "shift": {
+      "passes": 7,
+      "total": 12
+    }
+  }
+}

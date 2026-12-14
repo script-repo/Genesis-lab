@@ -8,7 +8,7 @@ import httpx
 import sqlalchemy as sa
 from pydantic import Field, model_validator
 
-from . import neural, policy, population, providers, router
+from . import neural, policy, population, providers, router, workshop
 from .cli import offline
 from .endpoint import Endpoint
 from .evolution import initial
@@ -92,7 +92,7 @@ class Lab(Memory):
                 raise ValueError("Settings changed during preflight")
             routing = None
             team = mode == "population"
-            course = mode == "curriculum"
+            course = mode in ("curriculum", "workshop")
             if (course or team) and (rounds or training):
                 raise ValueError("Choose plain practice without training")
             if not (course or team) and mode != "fixed":
@@ -122,6 +122,7 @@ class Lab(Memory):
                     routing=routing,
                     population=team,
                     curriculum=course,
+                    workshop=mode == "workshop",
                 )
             )
             if training:
@@ -288,6 +289,12 @@ class Lab(Memory):
                 if not changed.rowcount:
                     return
             start = time.monotonic()
+            if row.workshop:
+                # Small JSON programs only. Reserve more output for a revision.
+                cap = 192 if workshop.REVISION in text else 128
+                profile = profile.model_copy(
+                    update={"tokens": min(profile.tokens, cap)}
+                )
             response, usage = profile.solve(text)
             usage = {**usage, "ms": round((time.monotonic() - start) * 1000)}
             hits = self.finish(

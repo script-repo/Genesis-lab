@@ -48,6 +48,7 @@ function report(error) {
 }
 function act(fn) {
   return async (e) => {
+    if (e.target.closest("summary")) return;
     e.preventDefault();
     $("error").textContent = "";
     try {
@@ -133,11 +134,13 @@ $("mission").onsubmit = act(async () => {
     await api("missions", {
       name: $("name").value,
       mode:
-        $("rounds").value === "-2"
-          ? "curriculum"
-          : $("rounds").value === "-1"
-            ? "population"
-            : $("route").value,
+        $("rounds").value === "-3"
+          ? "workshop"
+          : $("rounds").value === "-2"
+            ? "curriculum"
+            : $("rounds").value === "-1"
+              ? "population"
+              : $("route").value,
       training: $("training").value === "train",
       delay: Number($("delay").value),
       rounds: Math.max(0, Number($("rounds").value)),
@@ -148,7 +151,7 @@ $("mission").onsubmit = act(async () => {
   const evolving = Number($("rounds").value);
   $("mission").reset();
   await navigate(
-    evolving === -2
+    evolving === -2 || evolving === -3
       ? "Curriculum"
       : evolving === -1
         ? "Agents"
@@ -217,7 +220,9 @@ function details(job, rows, evolution) {
         (evolution ? evolution.rounds * 12 : (job?.profile.cases ?? "—")),
     ],
     ["Perfect scores", wins],
-    ["Verified examples", memory.length],
+    job?.workshop
+      ? ["Revision calls", rows.reduce((n, r) => n + (r.revised ? 1 : 0), 0)]
+      : ["Verified examples", memory.length],
     ["Calls used", job ? job.calls + " / " + job.profile.calls : "—"],
   ];
   $("cards").innerHTML = cards
@@ -480,19 +485,21 @@ function limits() {
   const low = rounds > 0 && state.settings.calls < required;
   $("mission").querySelector(".primary").disabled = Boolean(low);
   $("requirements").textContent =
-    rounds === -2
-      ? "Choose 12 cases for one cycle of numbers, words and lists. Every fourth visit to a subject tests it without a hint."
-      : rounds === -1
-        ? "Five solver strategies share one local model. One call per attempt. Allow at least eight cases to try both leads in every family."
-        : rounds
-          ? "12 practice cases per round replace the practice case setting. " +
-            required +
-            " calls required in Settings, plus optional retry allowance. " +
-            (low ? "Increase your call limit first. " : "") +
-            (!state.settings.url
-              ? "Simulation injects controlled errors."
-              : "Check the time limit for long runs.")
-          : "";
+    rounds === -3
+      ? "Compare four methods on signals and grids. Try 16 cases and 32 calls. Only spare calls can fund revisions."
+      : rounds === -2
+        ? "Choose 12 cases for one cycle of numbers, words and lists. Every fourth visit to a subject tests it without a hint."
+        : rounds === -1
+          ? "Five solver strategies share one local model. One call per attempt. Allow at least eight cases to try both leads in every family."
+          : rounds
+            ? "12 practice cases per round replace the practice case setting. " +
+              required +
+              " calls required in Settings, plus optional retry allowance. " +
+              (low ? "Increase your call limit first. " : "") +
+              (!state.settings.url
+                ? "Simulation injects controlled errors."
+                : "Check the time limit for long runs.")
+            : "";
 }
 $("rounds").onchange = limits;
 let current, restoreId;
@@ -1090,6 +1097,7 @@ function renderAgents(team) {
 }
 
 function renderCourse(job, data) {
+  if (job?.workshop && data) return renderWorkshop(job, data);
   const list = $("list");
   if (!data) {
     list.innerHTML =
@@ -1166,5 +1174,159 @@ function renderCourse(job, data) {
   if (list.dataset.course !== html || !list.querySelector("[data-course]")) {
     list.innerHTML = html;
     list.dataset.course = html;
+  }
+}
+
+function renderWorkshop(job, data) {
+  const list = $("list");
+  const more =
+    ["completed", "exhausted"].includes(job.status) &&
+    data.events.length < 320 &&
+    job.calls < 500;
+  const ratio = (r) => (r.total ? r.passes + " / " + r.total : "—");
+  const names = {
+    direct: "Model alone",
+    fixed: "Fixed swaps",
+    search: "Adaptive search",
+    skills: "Search + skills",
+  };
+  const rows = Object.entries(names).map(([id, name]) => {
+    const a = data.all[id];
+    return [
+      name,
+      ratio(a),
+      ratio(data.checks[id]),
+      ratio(data.shift[id]),
+      a.rescued,
+      a.lost,
+      a.tested,
+      a.calls,
+      a.completion_tokens ?? "—",
+      a.ms,
+    ];
+  });
+  const html =
+    '<div class="row"><h3 data-workshop>Workshop · ' +
+    data.events.length +
+    " cases</h3>" +
+    (more
+      ? '<button class="action" data-course-extend="' +
+        job.study +
+        '">Extend course</button>'
+      : "") +
+    "</div>" +
+    (more
+      ? "<p>Raise total cases and calls in Settings. Keep the same model and URL.</p>"
+      : "") +
+    "<p><strong>Selected on visible evidence</strong> · Passed " +
+    ratio(data.selected.all) +
+    " · Checks " +
+    ratio(data.selected.checks) +
+    " · Changed rule " +
+    ratio(data.selected.shift) +
+    "</p>" +
+    "<p>Each method starts with the same model reply. Checks cannot add skills. Every second check changes the first operation. Recoveries and losses compare against the model alone.</p>" +
+    table(
+      [
+        "Method",
+        "Passed",
+        "Checks",
+        "Changed rule",
+        "Recovered",
+        "Lost",
+        "Candidates",
+        "Shared calls",
+        "Output tokens",
+        "Model ms",
+      ],
+      rows,
+    ) +
+    "<p>Calls and inference time overlap across methods. Use Overview for actual calls charged.</p>" +
+    "<h3>Skill library · " +
+    data.library.length +
+    "</h3><p>Verified practice programs and their two-step prefixes. Versions group programs with the same prefix and length. Evidence counts successful practice cases containing the sequence.</p>" +
+    table(
+      [
+        "Skill",
+        "Subject",
+        "Operations",
+        "Version",
+        "Previous",
+        "Evidence",
+        "Latest case",
+      ],
+      data.library.map((r) => [
+        esc(r.id.slice(0, 8)),
+        esc(r.domain),
+        esc(r.steps.join(" → ")),
+        "v" + r.version,
+        esc(r.parent?.slice(0, 8) ?? "—"),
+        r.passes,
+        r.last,
+      ]),
+    ) +
+    "<h3>Case history</h3><p>Expand a case to inspect the public checks and the best programs found. The final score uses twelve private inputs.</p>" +
+    data.events
+      .map((e, i) => {
+        const trace = (group) =>
+          table(
+            ["Method", "Source", "Steps", "Visible matches", "Total error"],
+            Object.entries(group).flatMap(([id, a]) =>
+              a.trace.map((t) => [
+                names[id],
+                esc(t.source.slice(0, 8)),
+                esc(t.steps.join(" → ") || "Invalid"),
+                t.matches + "/6",
+                t.distance ?? "—",
+              ]),
+            ),
+          );
+        return (
+          '<details class="trial" data-case="' +
+          (i + 1) +
+          '"><summary>#' +
+          (i + 1) +
+          " · " +
+          esc(e.domain) +
+          " · Level " +
+          e.level +
+          " · " +
+          (e.shift ? "Changed rule" : e.check ? "Check" : "Practice") +
+          " · " +
+          e.calls +
+          " call" +
+          (e.calls === 1 ? "" : "s") +
+          " · " +
+          e.hits +
+          "/12 · " +
+          names[e.chosen] +
+          "</summary>" +
+          (e.feedback
+            ? "<p>First search</p>" +
+              trace(e.first_search) +
+              "<p>Revision feedback · " +
+              esc(JSON.stringify(e.feedback)) +
+              "</p>"
+            : "") +
+          trace(e.arms) +
+          "<p>" +
+          Object.entries(e.arms)
+            .map(([id, a]) => names[id] + " " + a.hits + "/12")
+            .join(" · ") +
+          "</p></details>"
+        );
+      })
+      .reverse()
+      .join("");
+  if (list.workshopHTML !== html || !list.querySelector("[data-workshop]")) {
+    const open =
+      list.dataset.study === job.study
+        ? [...list.querySelectorAll("details[open]")].map((d) => d.dataset.case)
+        : [];
+    list.innerHTML = html;
+    list.workshopHTML = html;
+    list.dataset.study = job.study;
+    for (const n of open)
+      list.querySelector('[data-case="' + n + '"]')?.setAttribute("open", "");
   }
 }

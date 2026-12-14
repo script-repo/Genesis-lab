@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import curriculum, knowledge, neural, policy, population, providers
+from . import curriculum, knowledge, neural, policy, population, providers, workshop
 from .jobs import Endpoint, Lab, Profile, engine
 from .memory import migrate
 
@@ -71,7 +71,7 @@ def health():
     return {
         "database": "online",
         "worker": "online" if time.time() - beat < 140 else "stale",
-        "version": "0.10.0",
+        "version": "0.11.0",
     }
 
 
@@ -97,7 +97,9 @@ def save(profile: Profile):
 
 class Mission(BaseModel):
     training: bool = Field(default=False, strict=True)
-    mode: Literal["fixed", "adaptive", "hybrid", "population", "curriculum"] = "fixed"
+    mode: Literal[
+        "fixed", "adaptive", "hybrid", "population", "curriculum", "workshop"
+    ] = "fixed"
     name: str = Field(
         min_length=1, max_length=60, pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._-]*$"
     )
@@ -120,7 +122,7 @@ def create(m: Mission):
             raise HTTPException(
                 409, "Use adaptive local practice with 48+ cases and valid settings."
             ) from None
-        if m.mode == "curriculum":
+        if m.mode in ("curriculum", "workshop"):
             raise HTTPException(
                 409, "Curriculum needs saved settings and zero tournament rounds."
             ) from None
@@ -176,6 +178,7 @@ def details(sid: str):
             sa.select(
                 p.c.family,
                 p.c.sequence,
+                p.c.request,
                 a.c.hits,
                 a.c.created,
                 a.c.usage,
@@ -196,7 +199,14 @@ def details(sid: str):
             .where(p.c.study == sid, p.c.split.in_(["practice", "curriculum"]))
             .order_by(p.c.sequence)
         )
-        return [dict(row) for row in db.execute(stmt).mappings()]
+        results = []
+        for row in db.execute(stmt).mappings():
+            result = dict(row)
+            req = result.pop("request")
+            if "drafts" in req:
+                result["revised"] = len(req["drafts"]) == 2
+            results.append(result)
+        return results
 
 
 @app.get("/api/resources")
@@ -294,6 +304,8 @@ def curriculum_view(sid: str):
             sa.select(lab.jobs.c.curriculum).where(lab.jobs.c.study == sid)
         ):
             raise HTTPException(404, "Unknown curriculum")
+        if db.scalar(sa.select(lab.jobs.c.workshop).where(lab.jobs.c.study == sid)):
+            return workshop.report(workshop.history(lab, db, sid))
         return curriculum.report(curriculum.history(lab, db, sid))
 
 

@@ -6,6 +6,7 @@ from itertools import permutations
 
 import sqlalchemy as sa
 
+from . import workshop
 from .formula import canonical, digest, unique_keys
 
 DOMAINS = {
@@ -104,6 +105,8 @@ def draw(token, domain, level):
 
 
 def score(case, raw):
+    if case["family"] in workshop.tools.OPS:
+        return workshop.score(case, raw)
     steps = answer(case["target"], raw)
     if not steps:
         return None, 0

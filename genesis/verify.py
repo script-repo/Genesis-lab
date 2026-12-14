@@ -5,7 +5,7 @@ from fractions import Fraction
 from types import SimpleNamespace
 from uuid import UUID
 
-from . import curriculum, knowledge, neural, population
+from . import curriculum, knowledge, neural, population, workshop
 from . import evolution as ev
 from .envelope import encode, require, sha
 from .formula import DOMAIN, FIELDS, Case, canonical, digest, evaluate, parse, prompt
@@ -64,7 +64,17 @@ def replay(data):
             "passes": sum(a["hits"] == 12 for a in data["attempts"]),
             "active": None,
             "template": digest(
-                [curriculum.render(p["request"]) for p in data["problems"]]
+                [
+                    [
+                        workshop.render({"target": p["request"]["target"]}),
+                        workshop.render(p["request"]),
+                    ]
+                    if p["request"].get("feedback") and s["curriculum"] == 2
+                    else workshop.render(p["request"])
+                    if s["curriculum"] == 2
+                    else curriculum.render(p["request"])
+                    for p in data["problems"]
+                ]
             ),
             "selection": digest([p["request"]["lesson"] for p in data["problems"]]),
             "history": digest([a["hits"] for a in data["attempts"]]),
@@ -304,7 +314,7 @@ def validate(data):
     team = "population" in s
     course = "curriculum" in s
     if course:
-        integer(s["curriculum"], 1, 1)
+        integer(s["curriculum"], 1, 2)
         require(
             not team
             and not data["learners"]
@@ -344,7 +354,6 @@ def validate(data):
         integer(p["sequence"], i, i)
         require(i == p["sequence"] and p["id"] == a["problem"])
         if course:
-            lesson = curriculum.plan(events)
             token = p["case_data"]["function_hash"]
             require(
                 type(token) == str
@@ -353,6 +362,15 @@ def validate(data):
                 and p["source_ids"] == []
             )
             seen.add(token)
+            if s["curriculum"] == 2:
+                if i >= 2:
+                    require(
+                        token[:8]
+                        == data["problems"][i % 2]["case_data"]["function_hash"][:8]
+                    )
+                workshop.validate(p, a, events)
+                continue
+            lesson = curriculum.plan(events)
             generated = curriculum.draw(token, lesson["domain"], lesson["level"])
             require(encode(generated) == encode(p["case_data"]))
             require(
