@@ -1,0 +1,9 @@
+[Unit]
+Description=Publish local Genesis status for owner review
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/.local/lib/genesis-director/status.py
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStartSec=90

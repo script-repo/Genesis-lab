@@ -2,6 +2,8 @@
 
 **v0.11.0 · Workshop**
 
+[Genesis Director · Grok Bot setup and strategy](docs/GENESIS_DIRECTOR.md) · [Copy setup prompts](docs/DIRECTOR_PROMPTS.md)
+
 [Phase 11 guide](docs/PHASE11.md) · [Offline comparison](examples/phase11/offline.json)
 
 Select **New mission → Workshop · local tool search** to compare direct answers, fixed corrections, adaptive search and saved skills. Start with **16 cases and 32 calls**. In **Curriculum**, expand a case to see what changed before private scoring.
